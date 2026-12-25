@@ -1,0 +1,166 @@
+{
+  "schema_version": 2,
+  "profile_id": "a17-t1057",
+  "platform": "sprd",
+  "android_major": 17,
+  "soc": "sharkl5pro",
+  "source_project": "/work/work1/xiaowei/4_sprd17",
+  "sys_dir": null,
+  "out_dir": null,
+  "lunch": "ums512_full_64only_k618-rr-userdebug-gms",
+  "key_dir": "/work/work1/xiaowei/4_sprd17/SYS/vendor/sprd/release/apk_key",
+  "jobs": null,
+  "min_free_bytes": null,
+  "supported_operations": [
+    "full",
+    "upgrade_delta"
+  ],
+  "verified": true,
+  "signing_certificate_fingerprint": "0ec634d05b04ac103e1b7b13513c4949408f4b2f",
+  "signing_certificate_fingerprint_algorithm": "x509_der_sha1",
+  "signing_public_key_spki_sha256": "cdc3a3fa84e8f8b559dc2ea66bccc2c7855ef3e922cf1f29d528dae94f52b5af",
+  "blocked_operations": {
+    "downgrade_wipe": [
+      "M0 did not execute clear-data downgrade (-d/-w); downgrade_wipe argv and behavior remain unverified."
+    ],
+    "downgrade_keep": [
+      "M0 did not execute keep-data downgrade (-o); downgrade_keep argv and behavior remain unverified."
+    ]
+  },
+  "project_facts": {
+    "logical_project": "4_sprd17",
+    "target_project": "j53_d3ef_t610_hd_800_1280_kubi_t1057",
+    "build_variant": "userdebug",
+    "package_build_type": "user",
+    "package_build_flavor": "ussi_arm64_full_64only-user",
+    "package_build_tags": "release-keys",
+    "target_product": "T1057",
+    "product_model": "iPlay80",
+    "brand": "ALLDOCUBE",
+    "chip": "ums512",
+    "android_release": "17",
+    "sdk": "37"
+  },
+  "runtime": {
+    "host": "androidserver",
+    "platform": "linux",
+    "authorized_root": "/work/work1/xiaowei",
+    "os": "Ubuntu 18.04.6 LTS (Bionic Beaver)",
+    "kernel": "Linux 5.4.0-150-generic x86_64 GNU/Linux",
+    "arch": "x86_64"
+  },
+  "evidence": {
+    "branch": "work/ota-m0-real-chain",
+    "commit": "a2802f3e442bdc22d06a9dbbd1fc002730fc7cb5",
+    "document": "docs/profiles/a17_t1057_verified.json",
+    "supporting_documents": [
+      "docs/profiles/a17_t1057_verified.md",
+      "docs/evidence/2026-12-25-a17-t1057-real-chain.md"
+    ],
+    "handoff_json_sha256": "794f4f863fa773e98edcc5800c54726591d0a8b73e669f7b542870dd13169a21",
+    "recorded_date": "2026-12-25",
+    "evidence_job_root": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057",
+    "evidence_output_dir": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/out",
+    "operation_status": {
+      "full": {
+        "status": "verified",
+        "evidence": [
+          "work/ota-m0-real-chain@a2802f3e442bdc22d06a9dbbd1fc002730fc7cb5: real A17 T1057 full from V02 rc=0 in 233.86s with fixed -p sharkl5pro -k releasekey -t V02 <output>",
+          "same handoff: 4,032,995,401-byte AB full, 6 entries, ZIP/CRC and payload_properties PASS, whole-package and payload signatures VERIFIED"
+        ],
+        "blockers": []
+      },
+      "upgrade_delta": {
+        "status": "verified",
+        "evidence": [
+          "work/ota-m0-real-chain@a2802f3e442bdc22d06a9dbbd1fc002730fc7cb5: real A17 T1057 V01_20261126->V02_20261205 delta rc=0 in 251.53s with fixed -p sharkl5pro -k releasekey -b V01 -t V02 <output>",
+          "same handoff: 102,348,959-byte AB delta, 6 entries, ZIP/CRC and payload_properties PASS, whole-package and payload signatures VERIFIED"
+        ],
+        "blockers": []
+      },
+      "downgrade_wipe": {
+        "status": "blocked",
+        "evidence": [],
+        "blockers": [
+          "M0 did not execute clear-data downgrade (-d/-w); downgrade_wipe argv and behavior remain unverified."
+        ]
+      },
+      "downgrade_keep": {
+        "status": "blocked",
+        "evidence": [],
+        "blockers": [
+          "M0 did not execute keep-data downgrade (-o); downgrade_keep argv and behavior remain unverified."
+        ]
+      }
+    },
+    "unverified_fields": [
+      {
+        "field": "sys_dir",
+        "status": "unverified",
+        "reason": "The A17 handoff does not verify an M1 sys_dir; the real run used prebuilt tools and read-only PAC inputs."
+      },
+      {
+        "field": "out_dir",
+        "status": "unverified",
+        "reason": "The retained A17 job output directory is immutable evidence and must not be reused as a writable out_dir; a fresh authorized output_dir is required at plan or run time."
+      },
+      {
+        "field": "jobs",
+        "status": "unverified",
+        "reason": "The successful A17 ota_from_pac_files commands did not expose or consume an independent jobs setting."
+      },
+      {
+        "field": "min_free_bytes",
+        "status": "unverified",
+        "reason": "No M1 minimum-free-space threshold was verified for the A17 run."
+      },
+      {
+        "field": "toolchain.supporting_tools.delta_generator.sha256",
+        "status": "unverified",
+        "reason": "delta_generator was executed but its standalone binary hash was not recorded before job tool-copy cleanup."
+      },
+      {
+        "field": "device_flash_or_install",
+        "status": "unverified",
+        "reason": "A17 real full/delta package generation was verified, but no device flash or installation was performed."
+      },
+      {
+        "field": "lunch",
+        "status": "observed_only",
+        "reason": "Value comes from existing jzhk config/split-build logs; sourced=false and source envsetup/lunch were not executed."
+      },
+      {
+        "field": "source_project",
+        "status": "observed_only",
+        "reason": "Project root was observed and never sourced or modified; AOSP-style source build is not used by the verified prebuilt workflow."
+      }
+    ],
+    "residual_blockers": [
+      "PAC_BUILD_VARIANT_DIFF: project metadata build_variant=userdebug while selected non-test T1057 PACs are user/release-keys with the same release key.",
+      "SOURCE_LUNCH_MAKE_NOT_EXECUTED: sourced=false; source envsetup, lunch, make and clean were not run.",
+      "DEVICE_INSTALL_UNVERIFIED: no T1057 device flash, install or acceptance was performed.",
+      "EVIDENCE_OUTPUT_IMMUTABLE: retained A17 job and its two output ZIPs are evidence-only and must not be overwritten or reused as out_dir.",
+      "PREBUILT_DIRECTORY_ONLY: no verified ordinary A17 tools_archive exists; the expanded prebuilt A17 OTAtools directory is modeled with source_kind=prebuilt_directory.",
+      "REFERENCE_DIFF_BYTES_DIFFER: generated A17 diff SHA-256 differs from the read-only reference update_T1057_V01toV02.zip; no byte-equality claim is made.",
+      "DELTA_GENERATOR_HASH_UNVERIFIED: delta_generator was executed by the A17 runs but its standalone SHA-256 was not recorded before cleanup."
+    ]
+  },
+  "toolchain": {
+    "toolchain_version": 2,
+    "source_kind": "prebuilt_directory",
+    "tools_dir": "/work/work1/xiaowei/OTAtools/A17_otatools",
+    "executable": {
+      "path": "{tools_dir}/build/make/tools/releasetools/ota_from_pac_files",
+      "sha256": "cc775e37c07c57f9f33bb5dced6a43b10ff8ee7e5bdb23d8fbbc440d698f53ca"
+    },
+    "cwd": "{tools_dir}",
+    "key_prefix": "releasekey",
+    "outputs": {
+      "full": "{out_dir}/full_T1057_V02_20261205.zip",
+      "upgrade_delta": "{out_dir}/diff_T1057_V01toV02.zip"
+    },
+    "write_dirs": [
+      "{out_dir}"
+    ]
+  }
+}

@@ -30,6 +30,7 @@ PROFILE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 SOC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
 KEY_PREFIX_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+SHA1_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 PLACEHOLDER_RE = re.compile(r"\{([^{}]+)\}")
 
 TOP_LEVEL_REQUIRED = {
@@ -70,7 +71,12 @@ TOP_LEVEL_REQUIRED_V2 = {
     "blocked_operations",
     "signing_certificate_fingerprint",
 }
-TOP_LEVEL_OPTIONAL_V2 = {"min_free_bytes", "project_facts"}
+TOP_LEVEL_OPTIONAL_V2 = {
+    "min_free_bytes",
+    "project_facts",
+    "signing_certificate_fingerprint_algorithm",
+    "signing_public_key_spki_sha256",
+}
 TOOLCHAIN_REQUIRED = {
     "toolchain_version",
     "tools_dir",
@@ -105,6 +111,11 @@ PROJECT_FACTS_ALLOWED = {
     "sdk",
     "logical_project",
     "chip",
+    "target_product",
+    "product_model",
+    "brand",
+    "package_build_flavor",
+    "package_build_tags",
 }
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -269,6 +280,29 @@ def _validate_sha256(value: Any, field: str, issues: list[dict[str, str]]) -> st
         issues.append({"field": field, "code": "SCHEMA_INVALID_SHA256", "message": "must be exactly 64 hexadecimal characters"})
         return None
     return value.lower()
+
+
+def _validate_certificate_fingerprint(
+    value: Any,
+    field: str,
+    issues: list[dict[str, str]],
+) -> str | None:
+    if not isinstance(value, str):
+        issues.append({
+            "field": field,
+            "code": "SCHEMA_INVALID_TYPE",
+            "message": "must be a 40-hex SHA-1 or 64-hex SHA-256 certificate fingerprint string",
+        })
+        return None
+    normalized = value.replace(":", "").lower()
+    if SHA1_RE.fullmatch(normalized) is None and SHA256_RE.fullmatch(normalized) is None:
+        issues.append({
+            "field": field,
+            "code": "SCHEMA_INVALID_FINGERPRINT",
+            "message": "must be 40 or 64 hexadecimal characters, optionally colon-separated",
+        })
+        return None
+    return normalized
 
 
 def _normalize_field_path(value: Any, field: str, issues: list[dict[str, str]]) -> str | None:
@@ -695,6 +729,8 @@ def validate_profile_data(data: Any) -> ProjectProfile:
 
     blocked_operations: dict[Operation, tuple[str, ...]] = {}
     signing_certificate_fingerprint: str | None = None
+    signing_certificate_fingerprint_algorithm: str | None = None
+    signing_public_key_spki_sha256: str | None = None
     runtime: dict[str, Any] = {}
     evidence: dict[str, Any] = {}
     evidence_statuses: dict[Operation, tuple[str, ...]] = {}
@@ -704,11 +740,41 @@ def validate_profile_data(data: Any) -> ProjectProfile:
         runtime = _validate_runtime_v2(data.get("runtime"), issues)
         blocked_operations = _validate_blocked_operations_v2(data.get("blocked_operations"), issues)
         evidence, evidence_statuses, evidence_blockers = _validate_evidence_v2(data.get("evidence"), issues)
-        signing_certificate_fingerprint = _validate_sha256(
+        signing_certificate_fingerprint = _validate_certificate_fingerprint(
             data.get("signing_certificate_fingerprint"),
             "signing_certificate_fingerprint",
             issues,
         )
+        algorithm_raw = data.get("signing_certificate_fingerprint_algorithm")
+        if algorithm_raw is not None:
+            if algorithm_raw not in {"x509_der_sha256", "x509_der_sha1"}:
+                issues.append({
+                    "field": "signing_certificate_fingerprint_algorithm",
+                    "code": "SCHEMA_INVALID_VALUE",
+                    "message": "must be 'x509_der_sha256' or 'x509_der_sha1'",
+                })
+            else:
+                signing_certificate_fingerprint_algorithm = algorithm_raw
+        if signing_certificate_fingerprint is not None:
+            if len(signing_certificate_fingerprint) == 64:
+                if signing_certificate_fingerprint_algorithm not in (None, "x509_der_sha256"):
+                    issues.append({
+                        "field": "signing_certificate_fingerprint_algorithm",
+                        "code": "SCHEMA_FINGERPRINT_ALGORITHM_MISMATCH",
+                        "message": "a 64-hex fingerprint requires x509_der_sha256 (or omitted algorithm)",
+                    })
+            elif signing_certificate_fingerprint_algorithm != "x509_der_sha1":
+                issues.append({
+                    "field": "signing_certificate_fingerprint_algorithm",
+                    "code": "SCHEMA_FINGERPRINT_ALGORITHM_MISMATCH",
+                    "message": "a 40-hex fingerprint requires x509_der_sha1",
+                })
+        if "signing_public_key_spki_sha256" in data:
+            signing_public_key_spki_sha256 = _validate_sha256(
+                data.get("signing_public_key_spki_sha256"),
+                "signing_public_key_spki_sha256",
+                issues,
+            )
         project_facts = _validate_project_facts_v2(data.get("project_facts"), issues)
 
         unverified_fields = {
@@ -1103,6 +1169,8 @@ def validate_profile_data(data: Any) -> ProjectProfile:
         toolchain=toolchain,  # type: ignore[arg-type]
         blocked_operations=blocked_operations,
         signing_certificate_fingerprint=signing_certificate_fingerprint,
+        signing_certificate_fingerprint_algorithm=signing_certificate_fingerprint_algorithm,
+        signing_public_key_spki_sha256=signing_public_key_spki_sha256,
         runtime=runtime,
         evidence=evidence,
         project_facts=project_facts,

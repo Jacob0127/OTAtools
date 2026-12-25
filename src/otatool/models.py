@@ -111,6 +111,8 @@ class ProjectProfile:
     toolchain: ToolchainProfile
     blocked_operations: dict[Operation, tuple[str, ...]] = field(default_factory=dict)
     signing_certificate_fingerprint: str | None = None
+    signing_certificate_fingerprint_algorithm: str | None = None
+    signing_public_key_spki_sha256: str | None = None
     runtime: dict[str, Any] = field(default_factory=dict)
     evidence: dict[str, Any] = field(default_factory=dict)
     project_facts: dict[str, Any] = field(default_factory=dict)
@@ -142,6 +144,10 @@ class ProjectProfile:
                 operation.value: list(reasons) for operation, reasons in self.blocked_operations.items()
             }
             result["signing_certificate_fingerprint"] = self.signing_certificate_fingerprint
+            if self.signing_certificate_fingerprint_algorithm is not None:
+                result["signing_certificate_fingerprint_algorithm"] = self.signing_certificate_fingerprint_algorithm
+            if self.signing_public_key_spki_sha256 is not None:
+                result["signing_public_key_spki_sha256"] = self.signing_public_key_spki_sha256
             result["runtime"] = copy.deepcopy(self.runtime)
             result["evidence"] = copy.deepcopy(self.evidence)
             if self.project_facts:

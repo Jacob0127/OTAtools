@@ -67,7 +67,17 @@
       ],
       "description": "null means the minimum-free-space policy is unverified and must be declared in evidence.unverified_fields."
     },
-    "signing_certificate_fingerprint": { "$ref": "#/$defs/sha256" },
+    "signing_certificate_fingerprint": {
+      "oneOf": [
+        { "$ref": "#/$defs/sha1" },
+        { "$ref": "#/$defs/sha256" }
+      ],
+      "description": "Normalized X.509 DER certificate fingerprint. 64 hex requires/omits x509_der_sha256; 40 hex requires x509_der_sha1."
+    },
+    "signing_certificate_fingerprint_algorithm": {
+      "enum": ["x509_der_sha256", "x509_der_sha1"]
+    },
+    "signing_public_key_spki_sha256": { "$ref": "#/$defs/sha256" },
     "blocked_operations": {
       "type": "object",
       "propertyNames": { "$ref": "#/$defs/operation" },
@@ -92,7 +102,12 @@
         "android_release": { "type": "string", "minLength": 1, "maxLength": 256 },
         "sdk": { "type": "string", "minLength": 1, "maxLength": 256 },
         "logical_project": { "type": "string", "minLength": 1, "maxLength": 256 },
-        "chip": { "type": "string", "minLength": 1, "maxLength": 256 }
+        "chip": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "target_product": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "product_model": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "package_build_flavor": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "package_build_tags": { "type": "string", "minLength": 1, "maxLength": 256 }
       }
     },
     "runtime": { "$ref": "#/$defs/runtime" },
@@ -107,6 +122,10 @@
     "sha256": {
       "type": "string",
       "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "sha1": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{40}$"
     },
     "commit": {
       "type": "string",

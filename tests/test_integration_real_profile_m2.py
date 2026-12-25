@@ -84,7 +84,12 @@ class VirtualFakeRunner:
 
     @staticmethod
     def assert_staging_path(path: Path) -> None:
-        if path.name not in {"full_T817_V04_20261201.zip", "diff_T817_V03toV04.zip"}:
+        if path.name not in {
+            "full_T817_V04_20261201.zip",
+            "diff_T817_V03toV04.zip",
+            "full_T1057_V02_20261205.zip",
+            "diff_T1057_V01toV02.zip",
+        }:
             raise RuntimeError(f"unexpected staged output name: {path.name}")
 
 
