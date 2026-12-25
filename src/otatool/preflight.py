@@ -170,7 +170,7 @@ def run_preflight(
         add(
             "operation.destructive",
             False,
-            "DOWNGRADE_WIPE_DESTRUCTIVE",
+            "WIPE_DESTRUCTIVE_WARNING",
             "downgrade_wipe erases user data; M2 execution must require a second explicit confirmation",
             details={"destructive": True, "confirmation_required": True},
             required=False,

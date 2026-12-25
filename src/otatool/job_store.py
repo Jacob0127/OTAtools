@@ -242,12 +242,18 @@ class JobStore:
             if JOB_ID_RE.fullmatch(job_id) is None:
                 raise JobStateError(f"invalid job_id: {job_id!r}")
             job_dir = self._job_dir(job_id)
+            root_existed = self.root.exists()
             try:
-                self.root.mkdir(parents=True, exist_ok=True)
+                self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
             except OSError as exc:
                 raise JobStateError(f"cannot create jobs root {self.root}: {exc}") from exc
             if not self.root.is_dir():
                 raise JobStateError(f"jobs root is not a directory: {self.root}")
+            if os.name != "nt" and not root_existed:
+                try:
+                    os.chmod(str(self.root), 0o700)
+                except OSError as exc:
+                    raise JobStateError(f"cannot secure jobs root {self.root}: {exc}") from exc
             try:
                 job_dir.mkdir(mode=0o700, exist_ok=False)
             except FileExistsError as exc:

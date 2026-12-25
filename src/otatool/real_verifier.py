@@ -26,6 +26,15 @@ DEFAULT_VERIFIER_SHA256 = "91a3b81abfe2702d9a938613d833fdbb7caadcaf4b3b0c039653e
 DEFAULT_VERIFIER_SIZE_BYTES = 24_719_502
 DEFAULT_VERIFIER_MODE = 0o700
 VERIFIER_DIRECTORY_NAME = "verifier"
+SHARED_CONTRACT_DOCUMENT = "docs/profiles/a17_ota_signature_verification_contract.json"
+SHARED_CONTRACT_SHA256 = "85602af176b0997bd0ab02b090201e1e10489c3142177ca225a9907f6410aa4d"
+SHARED_SOURCE_ARCHIVE = (
+    "/work/work1/xiaowei/4_sprd17/VND/out_merge/android_others_artifacts/"
+    "ussi_arm64_full_64only-unisoc_release-userdebug-gms/split_build_otatools.zip"
+)
+SHARED_SOURCE_ARCHIVE_SHA256 = "fcab5332714fa8aa51d8b731d55a04469ee738bb268594bc03152066d5540c1d"
+SHARED_SOURCE_ARCHIVE_SIZE_BYTES = 744_032_684
+SHARED_ARCHIVE_ENTRY = "bin/check_ota_package_signature"
 
 
 @dataclass(frozen=True)
@@ -47,6 +56,20 @@ class SignatureVerifierContract:
     )
     required_markers: tuple[str, ...] = SIGNATURE_MARKER_PATTERNS
     optional_digest_pattern: str = OPTIONAL_DIGEST_PATTERN
+
+    @classmethod
+    def shared_a16_a17_verified_contract(cls) -> "SignatureVerifierContract":
+        return cls(
+            contract_document=SHARED_CONTRACT_DOCUMENT,
+            contract_sha256=SHARED_CONTRACT_SHA256,
+            binary_basename=DEFAULT_VERIFIER_BASENAME,
+            readonly_source_archive=SHARED_SOURCE_ARCHIVE,
+            source_archive_sha256=SHARED_SOURCE_ARCHIVE_SHA256,
+            source_archive_size_bytes=SHARED_SOURCE_ARCHIVE_SIZE_BYTES,
+            archive_entry=SHARED_ARCHIVE_ENTRY,
+            binary_sha256=DEFAULT_VERIFIER_SHA256,
+            binary_size_bytes=DEFAULT_VERIFIER_SIZE_BYTES,
+        )
 
     @classmethod
     def from_profile(cls, profile: Any) -> "SignatureVerifierContract":
@@ -361,9 +384,28 @@ class ContractSignatureVerifier:
         runner: ExternalCommandRunner | None = None,
         timeout: float = 180.0,
     ) -> "ContractSignatureVerifier":
-        contract = SignatureVerifierContract.from_profile(profile)
+        if getattr(profile, "signature_verifier", None) is not None:
+            contract = SignatureVerifierContract.from_profile(profile)
+        elif (
+            getattr(profile, "profile_id", None) == "a16-kubi-t817"
+            and getattr(profile, "verified", False) is True
+        ):
+            contract = SignatureVerifierContract.shared_a16_a17_verified_contract()
+        else:
+            raise ExternalVerifierUnavailableError(
+                "profile does not contain a verified signature_verifier contract",
+                details={"reason": "SIGNATURE_VERIFIER_CONTRACT_MISSING"},
+            )
         if provisioner is None:
-            provisioner = JobPrivateSignatureVerifierProvisioner.from_profile(profile)
+            authorized_root = (
+                profile.runtime.get("authorized_root")
+                if isinstance(getattr(profile, "runtime", None), dict)
+                else None
+            )
+            provisioner = JobPrivateSignatureVerifierProvisioner(
+                contract,
+                authorized_root=authorized_root,
+            )
         return cls(contract, provisioner=provisioner, runner=runner, timeout=timeout)
 
     @staticmethod

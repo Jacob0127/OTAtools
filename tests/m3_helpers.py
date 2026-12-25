@@ -17,6 +17,7 @@ SYNTHETIC_TOOL_FILES: dict[str, bytes] = {
 
 SYNTHETIC_SUPPORT_FILES: dict[str, bytes] = {
     "Guide.txt": b"synthetic Guide.txt for local adapter tests\n",
+    "out_system/Guide.txt": b"synthetic out_system Guide.txt for A17 policy tests\n",
     "build/device/Guide.txt": b"synthetic build/device data\n",
     "device/generic/board.txt": b"synthetic device data\n",
     "out/host/linux-x86/framework/signapk.jar": b"SYNTHETIC SIGNED JAR PLACEHOLDER\n",

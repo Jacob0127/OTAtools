@@ -19,6 +19,7 @@ from otatool.real_verifier import (
     JobPrivateSignatureVerifierProvisioner,
     SignatureVerifierContract,
 )
+from otatool.profile import load_profile
 
 
 def synthetic_elf64_x86_64(payload: bytes = b"SYNTHETIC-ELF-PAYLOAD\n") -> bytes:
@@ -92,6 +93,16 @@ class SignatureContractTests(unittest.TestCase):
         text = contract_bytes.decode("utf-8") + evidence_path.read_text(encoding="utf-8")
         self.assertNotIn("BEGIN PRIVATE KEY", text)
         self.assertNotIn("BEGIN CERTIFICATE", text)
+
+    def test_verified_a16_profile_uses_the_shared_contract_without_editing_its_schema(self) -> None:
+        profile = load_profile(ROOT / "examples" / "profile.a16-kubi-t817-real.json")
+        self.assertIsNone(profile.signature_verifier)
+        self.assertTrue(profile.verified)
+        contract = SignatureVerifierContract.shared_a16_a17_verified_contract()
+        self.assertEqual(contract.contract_sha256, "85602af176b0997bd0ab02b090201e1e10489c3142177ca225a9907f6410aa4d")
+        self.assertEqual(contract.binary_sha256, "91a3b81abfe2702d9a938613d833fdbb7caadcaf4b3b0c039653e1d391b8d893")
+        verifier = ContractSignatureVerifier.from_profile(profile)
+        self.assertEqual(verifier.contract, contract)
 
 
 class JobPrivateVerifierProvisionerTests(unittest.TestCase):

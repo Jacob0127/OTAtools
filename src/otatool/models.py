@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -272,6 +273,10 @@ class JobPlan:
             "jobs": self.jobs,
             "destructive": self.destructive,
             "confirmation_required": self.destructive,
-            "confirmation_token": DOWNGRADE_WIPE_CONFIRMATION_TOKEN if self.destructive else None,
+            "confirmation_token_sha256": (
+                hashlib.sha256(DOWNGRADE_WIPE_CONFIRMATION_TOKEN.encode("utf-8")).hexdigest()
+                if self.destructive
+                else None
+            ),
             "warnings": list(self.warnings),
         }

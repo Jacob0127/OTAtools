@@ -57,7 +57,11 @@ class ExecutionGateTests(unittest.TestCase):
         plan, profile = self.plan(Operation.DOWNGRADE_WIPE)
         self.assertTrue(plan.destructive)
         self.assertTrue(plan.to_dict()["confirmation_required"])
-        self.assertEqual(plan.to_dict()["confirmation_token"], DOWNGRADE_WIPE_CONFIRMATION_TOKEN)
+        self.assertEqual(
+            plan.to_dict()["confirmation_token_sha256"],
+            hashlib.sha256(DOWNGRADE_WIPE_CONFIRMATION_TOKEN.encode("utf-8")).hexdigest(),
+        )
+        self.assertNotIn(DOWNGRADE_WIPE_CONFIRMATION_TOKEN, plan.to_dict().values())
 
         with self.assertRaises(ConfirmationRequiredError) as context:
             ExecutionGate.authorize(profile, plan)

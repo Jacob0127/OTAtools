@@ -1,6 +1,6 @@
 # OTAtool M1/M2/M3 · Profile v1/v2
 
-OTAtool 是一个面向 Windows/WSL2 与 Linux 的 Python 3.11+ 标准库命令行包。M1 实现 SPRD A16_kubi 与 A17 T1057 范围内的 profile 严格校验、只读 preflight 与固定操作计划；v2 schema 接入两份 M0 已实测脱敏证据、Linux runtime、预构建只读工具链、显式指纹算法、supporting tool 指纹、签名 verifier 契约与 blocker。M2 增加隔离作业目录、原子 manifest/状态机、受控 subprocess runner、内容寻址只读工具链、job-private 假 key 注入、暂存 ZIP 校验与原子发布；M3 增加真实预构建工具链导入、job-private 公开 key 注入、AB OTA 结构与固定契约签名验证、job 私有 verifier 提取、Linux runner 适配器与 heartbeat/强杀恢复。A17 T1057 的 M0 真实证据现已覆盖 full、upgrade_delta、downgrade_wipe 与 downgrade_keep 四类产物及其 ZIP/AB/签名/方向/metadata 语义；设备刷机、安装或设备端实际 wipe/keep 行为仍未核实。M3 适配器只在本地合成数据与假执行器上测试，尚未在 226 Linux runtime 端到端执行，也不宣称本项目在 226 重新生成了真实签包。
+OTAtool 是一个面向 Windows/WSL2 与 Linux 的 Python 3.11+ 标准库命令行包。M1 实现 SPRD A16_kubi 与 A17 范围内的 profile 严格校验、只读 preflight 与固定操作计划；v2 schema 接入两份 M0 已实测脱敏证据、Linux runtime、预构建只读工具链、显式指纹算法、supporting tool 指纹、签名 verifier 契约与 blocker。M2 增加隔离作业目录、原子 manifest/状态机、受控 subprocess runner、内容寻址只读工具链、job-private 假 key 注入、暂存 ZIP 校验与原子发布；M3 增加真实预构建工具链导入、job-private 公开 key 注入、AB OTA 结构与固定契约签名验证、job 私有 verifier 提取、Linux runner 适配器与 heartbeat/强杀恢复。v4 增加正式受门禁的 package run 产品入口与 RealPackageExecutor 真实适配器装配，并把结构/签名验证证据持久化到 job/evidence。A17 T1057 的 M0 真实证据覆盖 full、upgrade_delta、downgrade_wipe 与 downgrade_keep 四类产物；设备刷机、安装或设备端实际 wipe/keep 行为仍未核实。M3/v4 适配器只在本地合成数据与假执行器上测试，尚未在 226 Linux runtime 端到端执行，也不宣称本项目在 226 重新生成了真实签包。
 
 ## 当前范围
 
@@ -35,10 +35,12 @@ OTAtool 是一个面向 Windows/WSL2 与 Linux 的 Python 3.11+ 标准库命令�
       real_keys.py      job-private RealKeyInjector，仅两文件、0700/0600
       real_ota.py       AB OTA 结构校验与配置式独立签名 verifier
       real_verifier.py  job 私有 verifier 提取/显式复制、ELF 哈希校验与固定签名契约执行
+      real_execution.py 正式 RealPackageExecutor、真实 adapter 装配、产品验证证据持久化与 provenance
       real_runner.py    Linux RealRunnerAdapter、mktemp 包装器、heartbeat/清理
       heartbeat.py      worker heartbeat 与 PID 身份校验后的孤儿进程组强杀
       interfaces.py     M2 Toolchain/KeyInjector/Runner/JobEngine/ArtifactValidator 协议
     docs/m3-real-runtime-acceptance.md 待 226 授权执行的验收清单
+    docs/m3-226-e2e-runbook.md 面向正式 package run 的 226 待执行端到端 runbook
     docs/profiles/a17_ota_signature_verification_contract.json 脱敏签名验证/226 工具盘点契约
     docs/evidence/2026-12-25-m3-signature-verifier-and-python-inventory.md 只读盘点说明
     schemas/profile.schema.v1.json
@@ -59,6 +61,7 @@ OTAtool 是一个面向 Windows/WSL2 与 Linux 的 Python 3.11+ 标准库命令�
     PYTHONPATH=src python3 -m otatool preflight --profile PROFILE.json --operation upgrade_delta --input base_package=old.pac --input target_package=new.pac
     PYTHONPATH=src python3 -m otatool package plan --profile PROFILE.json --operation full --input target_package=new.pac
     PYTHONPATH=src python3 -m otatool package plan --profile examples/profile.a16-kubi-t817-real.json --operation full --input target_package=/work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V04_20261201.pac --output-dir /work/work1/xiaowei/ota_jobs/NEW-AUTHORIZED-RUN/out
+    PYTHONPATH=src python3 -m otatool package run --profile examples/profile.a17-t1057-real.json --operation full --input target_package=/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V02_20261205.pac --output-dir /work/work1/xiaowei/ota_jobs/NEW-AUTHORIZED-RUN/results/full/out --jobs-dir /work/work1/xiaowei/ota_jobs/NEW-AUTHORIZED-RUN/jobs --timeout-seconds 1200
 
 PowerShell 中可先设置：
 
@@ -71,8 +74,9 @@ PowerShell 中可先设置：
 - profile validate --profile PATH：严格解析、校验并输出规范化后的 profile。
 - preflight --profile PATH --operation OP [--input NAME=PATH]... [--output-dir PATH]：执行所有只读必需检查；v2 profile 的 out_dir 未核实时，调用方必须给出授权根内的新输出目录。
 - package plan --profile PATH --operation OP [--input NAME=PATH]... [--output-dir PATH]：先执行相同 preflight，再输出完整 dry-run 计划；不创建目录、文件、子进程或业务输出。
+- package run --profile PATH --operation OP [--input NAME=PATH]... --output-dir PATH --jobs-dir PATH [--job-id ID] [--timeout-seconds 1200] [--wipe-confirmation-stdin]：正式真实执行入口。只接受 verified schema v2 prebuilt_directory profile 的 supported 操作及新的授权 output_dir；先做门禁与只读 preflight，再导入真实工具链、创建隔离 job、运行真实 M3 adapter 并发布输出。downgrade_wipe 默认从 TTY 隐藏输入读取二次确认，或用 --wipe-confirmation-stdin 从受控标准输入读取一行；无命令行 token 参数、不读环境 token，manifest 只记 token_sha256。downgrade_keep 不提示 token。A16 使用已取证共享 verifier 契约，A17 使用 profile 内嵌契约。
 
-所有正常与错误结果都向 stdout 输出同一个 JSON envelope：
+所有正常与错误结果都向 stdout 输出同一个 JSON envelope；package run 另向 stderr 写不含密钥/确认原值的简洁人类进度与结果摘要，真实子进程 stdout/stderr 原样保存在 job/logs/stdout.log 与 stderr.log：
 
     {
       "schema_version": 1,
@@ -109,7 +113,7 @@ PowerShell 中可先设置：
 
 ## M2 作业内核
 
-M2 的核心入口是 Python API，而不是未经适配器接入的真实构建命令。CLI 提供安全的作业查看、取消标记和 stale clean：
+M2 作业内核本身通过依赖注入的 Python API 运行；v4 的正式产品执行入口是 otatool package run，它用 RealPackageExecutor 装配已验证的真实适配器。作业只读/控制命令仍提供安全的作业查看、取消标记和 stale clean：
 
     PYTHONPATH=src python3 -m otatool job list --jobs-dir JOBS_DIR
     PYTHONPATH=src python3 -m otatool job show --jobs-dir JOBS_DIR --job-id JOB_ID
@@ -175,8 +179,8 @@ ExecutionGate 在创建 job 目录前强制：
 
 - 未 verified 的 profile：ProfileNotVerifiedError，退出码 4，不创建作业目录。
 - 仅 downgrade_wipe 允许 destructive=true；其他操作标记 destructive 会以 POLICY_VIOLATION/15 拒绝。没有开放 -w/-r/-s/-x 或任意 extra flags。
-- downgrade_wipe 必须传入 ExecutionConfirmation(token="DOWNGRADE_WIPE", method=..., confirmed_at=...)；缺失或错误为 CONFIRMATION_REQUIRED/7。Manifest 记录 required/provided/method/confirmed_at/token_sha256，不记录原始确认词。
-- M1 JobPlan 仍显式输出 destructive、confirmation_required 与 confirmation_token；M2 runtime builder 再次逐项验证固定 argv 形状，任何额外或错位 flag 均拒绝。
+- downgrade_wipe 必须传入与规定确认值匹配的 ExecutionConfirmation；缺失或错误为 CONFIRMATION_REQUIRED/7。正式 package run 从隐藏输入读取，manifest/plan 只记录 required/provided/method/confirmed_at/token_sha256，不记录原始确认词。
+- M1 JobPlan 仍显式输出 destructive、confirmation_required 与 confirmation_token_sha256；M2 runtime builder 再次逐项验证固定 argv 形状，任何额外或错位 flag 均拒绝。
 
 Python 调用示例（所有适配器均为显式注入）:
 
@@ -191,7 +195,7 @@ Python 调用示例（所有适配器均为显式注入）:
     manifest = engine.execute(
         request,
         toolchain_snapshot,
-        confirmation=ExecutionConfirmation(token="DOWNGRADE_WIPE"),  # 仅 wipe 需要
+confirmation=ExecutionConfirmation(token=operator_confirmed_token),  # 仅 wipe；原值不写日志/manifest
         timeout_seconds=600,
     )
 
@@ -201,15 +205,15 @@ StagedArtifactValidator 只做结构 ZIP 校验：普通非 symlink 文件、CRC
 
 StagedArtifactPublisher 将已校验的暂存文件复制到目标目录中的临时文件，fsync 后原子发布。默认不覆盖已有输出；目标已存在会以 ARTIFACT_PUBLISH_FAILED/11 失败，既有文件保持不变。allow_replace=True 可供后续授权策略显式覆盖；测试验证失败时不留临时文件、不破坏旧产物。
 
-### M3 适配器接入状态与 226 未验证项
+### v4 正式执行入口与 226 未验证项
 
-M3 已提供真实工具链导入、公开 key pairing、AB OTA/签名契约和 Linux runner 适配器，但尚未获准在 226 真实端到端运行：
+v4 已把 M3 真实工具链导入、公开 key pairing、AB OTA/签名契约和 Linux runner 适配器装配进正式 package run，但尚未获准在 226 真实端到端运行：
 
 1. RealToolchainImporter 已按预构建目录导入 CAS；A17 profile 记录主入口及 supporting tool 的 M0/盘点 SHA-256，真实 226 扫描预算和权限仍待验收。
 2. RealKeyInjector 只在 job 私有 overlay 注入 releasekey.pk8/releasekey.x509.pem 并比对公开证书/SPKI 指纹；本地只用合成 key 与 fake OpenSSL，未在 226 读取真实 key 内容。
-3. RealOtaValidator 已区分结构校验与签名校验；未配置签名 verifier 时 blocked，配置后只接受固定契约；真实 226 verifier 执行仍待 Python 3.11+。
+3. RealOtaValidator 已区分结构校验与签名校验；未配置签名 verifier 时 blocked，配置后只接受固定契约；产品 EvidenceRecordingRealOtaValidator 自动把报告写到 job/evidence/real-ota-validation.json；Python 3.11.18 runtime 已部署，真实 226 verifier 执行仍待新 job_root/output_dir 与 lead 派工。
 4. RealRunnerAdapter 默认只允许 full/upgrade_delta，from_verified_profile 从已校验 profile 绑定 allowed operations；A17 四类固定映射已用本地合成 runner 测试，A16 降级仍 blocked。
-5. Heartbeat/强杀恢复与清理已在本地测试；真实长作业、大文件与 226 主机验收仍待负责人另批。
+5. RealPackageExecutor 接线 RealToolchainImporter、RealKeyInjector、RealRunnerAdapter、ContractSignatureVerifier/Provisioner、RealOtaValidator、StagedArtifactPublisher 与 JobEngine；A16 验证 profile 自动使用 M0 盘点的共享 verifier 契约，A17 使用内嵌契约。Heartbeat/强杀恢复与清理已在本地测试；真实长作业、大文件与 226 主机验收仍待负责人另批。
 
 ## Profile schema v1
 
@@ -277,9 +281,9 @@ A17 T1057 真实 profile 为 examples/profile.a17-t1057-real.json：
 - 公开 otacert 指纹为 X.509 SHA-1 0ec634d0...408f4b2f，显式 algorithm=x509_der_sha1；公开 SPKI SHA-256 为 cdc3a3fa...4f52b5af。无私钥内容或 key 文件名正文。
 - supported=[full,upgrade_delta,downgrade_wipe,downgrade_keep]，verified=true。真实 full V02（4,032,995,401 bytes，SHA adc07c3a...c9965）与 V01→V02 upgrade_delta（102,348,959 bytes，SHA 1fa7b66e...fdeca2b7）均完成 ZIP/AB/签名验证。
 - 真实 downgrade_wipe（96,316,004 bytes，SHA a4ce8952...010f5b0）固定使用 -d -b V02_20261205 -t V01_20261126；-d 映射 --downgrade，实际 metadata 为 ota-downgrade=yes、ota-wipe=yes，POWERWASH=1。真实 downgrade_keep（96,315,977 bytes，SHA c2f7a957...de3523）固定使用 -o -b V02 -t V01；-o 映射 --override_timestamp，并非直接的 keep 布尔开关，keep 语义来自实际 metadata ota-downgrade=yes、无 ota-wipe 且无 POWERWASH。两者 ZIP/AB/签名均 PASS，均不追加 -w/-r/-s/-x。
-- evidence_job_root=a17-20261225-1921-t1057 与 immutable_evidence_job_roots 中的 a17-downgrade-20261225-200326 都是不可变证据，不作为可写 out_dir；新 plan 需 fresh authorized output_dir，四类输出模板为 full_T1057_V02_20261205.zip、diff_T1057_V01toV02.zip、downgrade_wipe_T1057_V02toV01.zip、downgrade_keep_T1057_V02toV01.zip。wipe 仍需 DOWNGRADE_WIPE 二次确认，keep 不要求 wipe token。
+- evidence_job_root=a17-20261225-1921-t1057 与 immutable_evidence_job_roots 中的 a17-downgrade-20261225-200326 都是不可变证据，不作为可写 out_dir；新 plan 需 fresh authorized output_dir，四类输出模板为 full_T1057_V02_20261205.zip、diff_T1057_V01toV02.zip、downgrade_wipe_T1057_V02toV01.zip、downgrade_keep_T1057_V02toV01.zip。wipe 仍需规定的隐藏二次确认，keep 不要求 wipe token。
 - signature_verifier 绑定 check_ota_package_signature ELF64 x86-64、SHA-256 91a3b81a...b8d893、24,719,502 bytes、job 内 mode0700；只从只读 split_build_otatools.zip 的 bin/check_ota_package_signature 提取到新 job/verifier 并先验源归档哈希/条目/二进制哈希，或以显式授权只读二进制复制；argv 固定为 verifier、public certificate、archive，rc0 且精确匹配两条 VERIFIED 行，可选 Digest 64hex。
-- 显式 residual/unverified：项目配置 userdebug vs 非 test PAC user/release-keys；source/lunch/make sourced=false；设备刷机/安装及设备端实际 wipe/keep 行为未验收；无普通 tools_archive；生成 diff 与只读 reference diff 字节不同；226 定向盘点只有 Python 3.6.9、无获批 Python 3.11+；历史 verifier 日志未保留完整 cwd/env；M0/M3 字段名把 A17 40-hex otacert 值标成 SHA-256 而 profile 显式按 x509_der_sha1 解释并把 SPKI SHA-256 另列，226 必须复核公开 digest 输出；M0 markdown 自报 A17 JSON 大小/SHA 与 c884a7d 实际 Git blob 不一致，profile 固定实际 blob SHA 并保留差异 blocker；AVB 设备信任链未测试。
+- 显式 residual/unverified：项目配置 userdebug vs 非 test PAC user/release-keys；source/lunch/make sourced=false；设备刷机/安装及设备端实际 wipe/keep 行为未验收；无普通 tools_archive；生成 diff 与只读 reference diff 字节不同；profile c884a7d 保留了取证当时“226 仅系统 Python 3.6.9、无获批3.11+”的历史 blocker，负责人后续已批准部署 standalone Python 3.11.18 到 /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3（证据 commit 492ddf1），故当前不再把 Python runtime 当作未就绪 blocker；历史 verifier 日志未保留完整 cwd/env；M0/M3 字段名把 A17 40-hex otacert 值标成 SHA-256 而 profile 显式按 x509_der_sha1 解释并把 SPKI SHA-256 另列，226 必须复核公开 digest 输出；M0 markdown 自报 A17 JSON 大小/SHA 与 c884a7d 实际 Git blob 不一致，profile 固定实际 blob SHA 并保留差异 blocker；AVB 设备信任链未测试。
 
 旧 examples/profile.placeholder.json 仍为 schema v1、verified=false，仅作为未验证占位；A17 T1057 由 c884a7d 取证的 v2 真实 profile 表达四类已生成/验证操作，同时保留设备侧与 Python runtime blocker。
 
@@ -309,7 +313,7 @@ A16_kubi 的 M0 真实成功命令仅核实 full 与 upgrade_delta；其真实 p
 
 downgrade_wipe 的 preflight 与 plan 都显式带有 destructive=true、confirmation_required=true 和 warning；M2 真实执行入口必须在通过 ExecutionGate 后再次要求用户明确确认。
 
-JobPlan 的 data 包含 profile_schema_version、toolchain_version/source_kind、完整 argv、cwd、每个输入的绝对路径、大小和 SHA-256、input_hashes 映射、output_path、将写入的 write_dirs、工具归档/可执行文件路径与哈希、jobs、shell=false、destructive/confirmation_required、confirmation_token（仅 wipe）和 warnings。
+JobPlan 的 data 包含 profile_schema_version、toolchain_version/source_kind、完整 argv、cwd、每个输入的绝对路径、大小和 SHA-256、input_hashes 映射、output_path、将写入的 write_dirs、工具归档/可执行文件路径与哈希、jobs、shell=false、destructive/confirmation_required、confirmation_token_sha256（仅 wipe）和 warnings；不输出原始确认词。
 
 ## Preflight 与密钥边界
 
@@ -324,7 +328,7 @@ JobPlan 的 data 包含 profile_schema_version、toolchain_version/source_kind�
 - v1/已解析 v2 out_dir、configured write_dirs 以及输出父目录的最近已存在祖先可写；v2 out_dir=null 必须提供授权根内且不重叠证据作业的新 output_dir，否则 OUT_DIR_UNVERIFIED。min_free_bytes 为整数时比较余量；为 null 时只报告 disk.free 的实测值并给出 MIN_FREE_UNVERIFIED warning。v1 cwd 必须可写；v2 cwd 若指向只读 prebuilt tools_dir，仅要求存在且可读/可搜索。
 - 输出不得已经是目录；若输出文件已存在则给出覆盖 warning。
 
-未 verified 的 profile 在 validate/preflight/plan 中只产生 warning。M1 不暴露 execute 命令；interfaces.py 中 ExecutionGate.require_verified 与 profile.ensure_verified_for_execution 为 M2 强制入口，未 verified 时抛出稳定退出码 4 的 ProfileNotVerifiedError。
+未 verified 的 profile 在 validate/preflight/plan 中只产生 warning。M1 不暴露 execute；v4 package run 在 preflight、工具链导入、cache 或 job 创建前调用 ExecutionGate.require_verified 与 profile.ensure_verified_for_execution，未 verified 时抛出稳定退出码 4 的 ProfileNotVerifiedError。
 
 对 key_dir，preflight 只调用 os.stat 与 os.access，不 open、不列出、不 scandir、不递归、不记录任何密钥内容；-k 使用受控的 key_dir/key_prefix 路径字符串。tools_archive、可执行文件或输入若与 key_dir 重叠也会在校验/预检阶段被拒绝。测试用 sentinel 密钥文件和 open/listdir/scandir 守卫验证该边界。
 
@@ -356,7 +360,7 @@ A17 已完成与仍待确认项：
 1. profile_id=a17-t1057、android_major=17、soc=sharkl5pro、source_project=/work/work1/xiaowei/4_sprd17（observed_only，sourced=false）、lunch=ums512_full_64only_k618-rr-userdebug-gms（observed_only）、key_dir=/work/work1/xiaowei/4_sprd17/SYS/vendor/sprd/release/apk_key。
 2. toolchain.tools_dir=/work/work1/xiaowei/OTAtools/A17_otatools；主入口与六个 supporting tool（含 delta_generator/signapk.jar）有盘点 SHA/大小；cwd={tools_dir}；四类输出模板均已核实；无普通 tools_archive。
 3. 公开 otacert 指纹保留为 40-hex X.509 SHA-1 并显式 x509_der_sha1；公开 SPKI SHA-256 单独记录。未写入私钥内容或 key 文件名正文。
-4. sys_dir/out_dir/jobs/min_free_bytes=null/unverified；两个保留证据 job 均列入 immutable_evidence_job_roots 且不复用；delta_generator 哈希已由 M3 盘点补齐；四类操作均由 c884a7d M0 产物证据 verified；未刷机/真机安装、设备端 wipe/keep 未核实；source/lunch/make 未执行；reference diff 字节不同；226 无 Python 3.11+ 获批运行环境。
+4. sys_dir/out_dir/jobs/min_free_bytes=null/unverified；两个保留证据 job 均列入 immutable_evidence_job_roots 且不复用；delta_generator 哈希已由 M3 盘点补齐；四类操作均由 c884a7d M0 产物证据 verified；未刷机/真机安装、设备端 wipe/keep 未核实；source/lunch/make 未执行；reference diff 字节不同；profile 保留历史 runtime blocker，负责人现已批准部署 Python 3.11.18（commit 492ddf1），真实 E2E 尚待新 job_root/output_dir 与 lead 执行。
 
 ## M3 真实 runtime 适配器（尚未接真实 226）
 
@@ -369,7 +373,19 @@ M3 增加可在未来 226 Linux runtime 注入的真实适配器，但本分支�
 - RealRunnerAdapter：默认仅允许 full/upgrade_delta；from_verified_profile 要求 verified 并把允许集合严格绑定到 profile.supported_operations，A17 四类固定 argv 才放行。校验 job-private toolchain cwd、只读工具/可执行文件、overlay key 前缀、授权根输入与 staging 输出；拒绝 -w/-r/-s/-x、错位/冲突 -d/-o 与未允许操作。创建 job/bin、home、tmp、cache 0700 与 mktemp 包装器 0700；设置受控环境；记录 heartbeat 并在 finally 清理 owned entries。
 - Heartbeat 与强杀恢复：HeartbeatWriter 周期原子写 worker/child 身份；JobStore stale 检测读取 heartbeat；clean 仅在 Linux /proc 的 starttime 与记录一致且 pgrp==child_pid 时 killpg SIGKILL，防 PID 复用，再清理 transient。M3 JobEngine 对 prebuilt_directory 将运行时 cwd 映射为 job-private materialized toolchain 根，plan.json 仍保留 profile 的 source tools_dir。
 
-当前真实运行 blocker（详见 docs/m3-real-runtime-acceptance.md）：226 定向盘点仅有系统 Python 3.6.9，没有获批 Python 3.11+ 或 standalone 部署；签名验证契约已固化并嵌入 profile，本地只验证了合成 ELF/归档提取与固定 argv，真实 226 verifier 仍未执行，且真实运行依赖 /usr/bin/openssl、/bin/mktemp 与工具树 out-bin PATH。新运行必须由负责人另批环境并使用不复用两个保留 A17 evidence job 的新授权 output_dir。A17 四类产物操作已有 M0 verified 证据；A16 降级仍 blocked，A17 设备刷机/安装及设备端 wipe/keep 仍 unverified；source/lunch/make、reference diff 字节等同与 AVB 设备信任链不在此次声明范围内。
+## v4 正式真实执行入口
+
+otatool package run 是长期产品入口，替代验收 runbook 中仅供辅助的 job-local 编排脚本：
+
+1. 先严格加载 profile，ExecutionGate 强制 verified 与 supported operation；只接受 schema v2 prebuilt_directory profile。--output-dir 必须是 runtime.authorized_root 内新的不存在目录；--jobs-dir 必须严格在授权根内、不重叠 key/tools/source/evidence/output，parent 已存在且已有目录不得 group/world 可写（POSIX）。cache 默认 jobs_dir 同级 cache，也不得越界或重叠保护路径。
+2. 在创建 cache/jobs/输出或导入工具链前，先做只读 preflight 与 build_job_plan；未能通过返回退出码 5，未 verified 返回 4，未支持操作返回 5/OPERATION_BLOCKED，错误计划返回 6。
+3. downgrade_wipe 仅在 preflight 通过后要求二次确认：默认从真实 TTY 用 getpass 隐藏读取；受控自动化可用 --wipe-confirmation-stdin 只读取 stdin 一行。CLI 没有 token 值参数、不读取环境 token、不打印/保存原值；确认在创建 cache/jobs 前先校验，错误/空返回 7，无 TTY 且未显式受控 stdin 返回 15。downgrade_keep 不请求 wipe token，给 keep 传 --wipe-confirmation-stdin 返回 2。
+4. RealPackageExecutor.from_profile 随后导入预构建工具链到 CAS（A17 include build/device/out/out_system/Guide.txt，A16 默认无 out_system；均排除旧 T817/T1057 release 与 key-like 后缀），并装配真实 adapter；不 import 测试 fake/probe。JobEngine.create_job 对新建 jobs root 与 job dir 设置 0700（POSIX），每 job 独立目录。
+5. 执行成功或失败都返回 stdout JSON envelope，command=package run，data.manifest 与 data.summary 给出状态、退出码、输出路径/大小/SHA、cleanup、日志路径、validation evidence 路径/SHA 与真实模块 provenance；stderr 保留简洁不含密钥/确认原值的 human progress 与 result summary。真实子进程 stdout/stderr 原文仍只落 job/logs/stdout.log 与 stderr.log。
+6. 真实 verifier 成功后的结构/签名报告自动持久化到 jobs/JOB_ID/evidence/real-ota-validation.json，包括固定 argv order、provisioning source/binary SHA、精确 VERIFIED markers、可选 signed_data_sha256_digest、无 stdout/stderr 原文。JobStore job list/show/cancel/clean 与 heartbeat/stale 强杀语义继续覆盖正式执行产生的作业；输出默认不覆盖，失败清理/KEY_REMAINING 审计与稳定退出码保持。
+7. 本地测试用合成工具/key/ELF/包与注入 fake command runner，证明四类真实 adapter 接线、门禁、token 隐藏输入、不泄密、失败/超时/预取消清理和 provenance；获批 Python 3.11.18 runtime 已部署就绪，真实 M3 E2E 仍待架构师分配新 job_root/output_dir 并指派 lead 在 226 执行；M0 erratum 与设备侧验收也仍待后续派工，不在本分支声称已执行。
+
+当前状态（详见 docs/m3-real-runtime-acceptance.md）：负责人已批准并部署 standalone Python 3.11.18 到 /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3（runtime manifest SHA-256 e04d4e...34bd、证据 commit 492ddf1；ldd/GLIBC/标准库 imports 已验证），Python runtime 不再是未就绪 blocker。真实 M3 E2E 仍标“待架构师分配新的 m3-e2e job_root/output_dir 并指派 lead 在 226 执行”。签名验证契约已固化并嵌入 A17 profile / A16 共享契约，本地只验证合成 ELF/归档提取与固定 argv；真实 226 verifier 仍未执行，依赖 /usr/bin/openssl、/bin/mktemp 与工具树 out-bin PATH，且本轮未访问 226。新运行不得复用两个保留 A17 evidence job 或 A16 evidence job。A17 四类产物操作已有 M0 verified 证据；A16 降级仍 blocked，A17 设备刷机/安装及设备端 wipe/keep 仍 unverified；source/lunch/make、M0 erratum、reference diff 字节等同与 AVB 设备信任链仍待后续处理。
 
 ## 测试
 
@@ -381,4 +397,4 @@ M3 增加可在未来 226 Linux runtime 注入的真实适配器，但本分支�
 
     pytest -q
 
-测试会在系统临时目录创建假 profile、假 PAC 输入、假工具、假归档、假产物 ZIP、合成 ELF verifier、假工具链 CAS 与假 sentinel 密钥文件。M1 覆盖 v1/v2 schema 错误、路径穿越/越界、未 verified 拒绝、缺工具/输入/归档、哈希不匹配、磁盘不足、权限拒绝、固定 argv、稳定退出码、JSON CLI 与无副作用保证。M2 覆盖完整状态机、原子写失败回滚、stale 检测与 clean、成功/非零/超时/取消/KeyboardInterrupt、流式日志、env/cwd 白名单、CAS 篡改、overlay 最小权限与 finally 清理、flaky 注入/runner 失败、共享 cache 无 key、wipe 二次确认记录、ZIP 安全、原子发布与 manifest。test_real_a16_profile.py 校验 A16 仅 full/upgrade verified、降级 blocked、fresh output_dir、公开指纹脱敏与 schema 未放宽；test_real_a17_profile.py 校验 c884a7d 四类 verified 证据、SHA-1/SPKI 公开指纹、两个 immutable evidence job、四类 fixed argv、wipe token/keep 非 destructive、六项 supporting tool 哈希、嵌入 verifier 契约与残余 blocker，并以 JobEngine 本地 fake-run 跑通四类操作。test_real_toolchain.py、test_real_keys.py、test_real_runner_adapter.py、test_heartbeat_recovery.py 与 test_real_adapter_integration.py 覆盖真实适配器接口、预算/失败清理、最小权限、无 key 泄漏、heartbeat 强杀与 A16 合成集成。test_real_ota_validator.py 与 test_real_signature_contract.py 校验精确 VERIFIED 行、可选 Digest、A17 downgrade metadata/POWERWASH 语义、verifier 源归档/条目/ELF SHA/大小/mode0700、显式只读二进制复制、固定三元 argv、受控 cwd/env、失败清理与无 stdout/stderr 原文留存。test_integration_a17_m3_adapters.py 用本地合成工具/key/ELF/包串起 RealToolchainImporter、RealKeyInjector、from_verified_profile 的 RealRunnerAdapter、ContractSignatureVerifier 与 RealOtaValidator，四类操作均产出 SUCCEEDED manifest 并清理 verifier/key/toolchain。Windows 权限/symlink 平台差异保持 skip 或 fake OpenSSL，均不访问 226，也不替代真实 Linux 验收。
+测试会在系统临时目录创建假 profile、假 PAC 输入、假工具、假归档、假产物 ZIP、合成 ELF verifier、假工具链 CAS 与假 sentinel 密钥文件。M1 覆盖 v1/v2 schema 错误、路径穿越/越界、未 verified 拒绝、缺工具/输入/归档、哈希不匹配、磁盘不足、权限拒绝、固定 argv、稳定退出码、JSON CLI 与无副作用保证。M2 覆盖完整状态机、原子写失败回滚、stale 检测与 clean、成功/非零/超时/取消/KeyboardInterrupt、流式日志、env/cwd 白名单、CAS 篡改、overlay 最小权限与 finally 清理、flaky 注入/runner 失败、共享 cache 无 key、wipe 二次确认记录、ZIP 安全、原子发布与 manifest。test_real_a16_profile.py 校验 A16 仅 full/upgrade verified、降级 blocked、fresh output_dir、公开指纹脱敏与 schema 未放宽；test_real_a17_profile.py 校验 c884a7d 四类 verified 证据、SHA-1/SPKI 公开指纹、两个 immutable evidence job、四类 fixed argv、wipe token/keep 非 destructive、六项 supporting tool 哈希、嵌入 verifier 契约与残余 blocker，并以 JobEngine 本地 fake-run 跑通四类操作。test_real_toolchain.py、test_real_keys.py、test_real_runner_adapter.py、test_heartbeat_recovery.py 与 test_real_adapter_integration.py 覆盖真实适配器接口、预算/失败清理、最小权限、无 key 泄漏、heartbeat 强杀与 A16 合成集成。test_real_ota_validator.py 与 test_real_signature_contract.py 校验精确 VERIFIED 行、可选 Digest、A17 downgrade metadata/POWERWASH 语义、verifier 源归档/条目/ELF SHA/大小/mode0700、显式只读二进制复制、固定三元 argv、受控 cwd/env、失败清理与无 stdout/stderr 原文留存，并验证 A16 verified profile 使用共享契约。test_integration_a17_m3_adapters.py 使用正式 RealPackageExecutor/EvidenceRecordingRealOtaValidator，以本地合成工具/key/ELF/包串起全部真实 adapter，四类操作产出 SUCCEEDED manifest、validation evidence 与 module provenance，并清理 verifier/key/toolchain。test_package_run_cli.py 进一步验证 package run 四类成功与 stdout/stderr/JSON/manifest 无 token/私钥泄密、未 verified 4、A16 downgrade 5、缺/已存在 output-dir 5、jobs-dir 越界 15、wipe 错/缺 token 7/15、keep 不读 stdin且拒绝 wipe stdin 参数 2、无效 timeout 2、runner 失败/超时/预取消的 8/9/10 与 cleanup；Windows 权限/symlink 平台差异保持 skip 或 fake OpenSSL，均不访问 226，也不替代真实 Linux 验收。

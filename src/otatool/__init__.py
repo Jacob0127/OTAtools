@@ -20,6 +20,11 @@ from .models import (
 )
 from .profile import ensure_verified_for_execution, load_profile, validate_profile_data
 from .real_keys import RealKeyInjector
+from .real_execution import (
+    EvidenceRecordingRealOtaValidator,
+    RealExecutionDependencies,
+    RealPackageExecutor,
+)
 from .real_ota import ConfiguredExternalSignatureVerifier, RealOtaValidator
 from .real_runner import RealRunnerAdapter
 from .real_toolchain import PrebuiltImportPolicy, RealToolchainImporter
@@ -55,6 +60,9 @@ __all__ = [
     "RealOtaValidator",
     "RealRunnerAdapter",
     "RealToolchainImporter",
+    "EvidenceRecordingRealOtaValidator",
+    "RealExecutionDependencies",
+    "RealPackageExecutor",
     "ContractSignatureVerifier",
     "JobPrivateSignatureVerifierProvisioner",
     "ProvisionedSignatureVerifier",
@@ -70,4 +78,4 @@ __all__ = [
     "validate_profile_data",
 ]
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"

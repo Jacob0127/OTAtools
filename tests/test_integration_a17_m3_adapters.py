@@ -11,10 +11,7 @@ from pathlib import Path
 
 from tests.m3_helpers import create_synthetic_ab_ota_zip, create_synthetic_prebuilt_toolchain
 from tests.test_real_keys import FakeOpenSSLRunner
-from tests.test_real_ota_validator import FakeCertificateService
 
-from otatool.artifacts import StagedArtifactPublisher
-from otatool.engine import JobEngine
 from otatool.errors import ExitCode
 from otatool.external import CommandOutput, OpenSSLCertificateService
 from otatool.gates import ExecutionConfirmation
@@ -22,13 +19,8 @@ from otatool.heartbeat import read_heartbeat
 from otatool.job_store import force_rmtree
 from otatool.models import DOWNGRADE_WIPE_CONFIRMATION_TOKEN, Operation, PackageRequest
 from otatool.profile import validate_profile_data
-from otatool.real_keys import RealKeyInjector
-from otatool.real_ota import RealOtaValidator
-from otatool.real_runner import RealRunnerAdapter
-from otatool.real_toolchain import PrebuiltImportPolicy, RealToolchainImporter
-from otatool.real_verifier import ContractSignatureVerifier
+from otatool.real_execution import RealExecutionDependencies, RealPackageExecutor
 from otatool.runner import ExecutionResult, ProcessSpec, RunStatus
-from otatool.toolchain import ContentAddressedToolchainStore
 
 SYNTHETIC_VERIFIER_DIGEST = "ab" * 32
 
@@ -50,6 +42,7 @@ class A17SyntheticInnerRunner:
         self.certificate_bytes = certificate_bytes
         self.specs: list[ProcessSpec] = []
         self.wrapper_texts: list[str] = []
+        self.mode = "success"
 
     def run(self, spec: ProcessSpec) -> ExecutionResult:
         self.specs.append(spec)
@@ -60,6 +53,8 @@ class A17SyntheticInnerRunner:
             raise RuntimeError("adapter heartbeat is missing or invalid")
         if spec.on_process_start is not None:
             spec.on_process_start(os.getpid())
+        if self.mode == "raise":
+            raise RuntimeError("synthetic real runner child failure")
         operation = spec.env["OTATOOL_OPERATION"]
         overrides: dict[str, str | None] = {
             "pre-device": "T1057",
@@ -106,9 +101,13 @@ class A17SyntheticInnerRunner:
             log_path.parent.mkdir(parents=True, exist_ok=True)
             log_path.write_bytes(b"")
         return ExecutionResult(
-            status=RunStatus.SUCCEEDED,
+            status={
+                "success": RunStatus.SUCCEEDED,
+                "timed_out": RunStatus.TIMED_OUT,
+                "cancelled": RunStatus.CANCELLED,
+            }[self.mode],
             argv=spec.argv,
-            returncode=0,
+            returncode={"success": 0, "timed_out": -9, "cancelled": -15}[self.mode],
             started_at="2026-12-25T12:00:00.000Z",
             ended_at="2026-12-25T12:00:01.000Z",
             duration_ms=1000,
@@ -308,20 +307,6 @@ class A17M3SyntheticIntegrationTests(unittest.TestCase):
             validated_profile,
             runtime={**validated_profile.runtime, "platform": "local-native-test"},
         )
-        self.store = ContentAddressedToolchainStore(self.root / "cache")
-        self.importer = RealToolchainImporter(
-            self.store,
-            policy=PrebuiltImportPolicy(
-                required_executables=self.synthetic["required"],
-                enforce_posix_modes=(os.name == "posix"),
-            ),
-        )
-        self.imported = self.importer.import_prebuilt_directory(
-            self.synthetic["root"],
-            toolchain_id="a17-m3-local-synthetic",
-            toolchain_version=2,
-            executable_path=self.synthetic["principal"],
-        )
         self.openssl = OpenSSLCertificateService(
             runner=FakeOpenSSLRunner(
                 private_public_der=self.spki_der,
@@ -330,45 +315,22 @@ class A17M3SyntheticIntegrationTests(unittest.TestCase):
             ),
             require_binary=False,
         )
-        self.key_injector = RealKeyInjector(
-            key_dir=self.key_dir,
-            key_prefix="releasekey",
-            expected_certificate_fingerprint=self.expected_sha1,
-            expected_certificate_fingerprint_algorithm="x509_der_sha1",
-            expected_public_key_spki_sha256=self.expected_spki,
-            certificate_service=self.openssl,
-        )
         self.inner = A17SyntheticInnerRunner(self.cert_bytes)
         self.contract_runner = ContractFakeCommandRunner()
-        self.contract_verifier = ContractSignatureVerifier.from_profile(
+        self.jobs_root = self.authorized / "jobs"
+        dependencies = RealExecutionDependencies(
+            certificate_service=self.openssl,
+            signature_runner=self.contract_runner,
+            runner_inner=self.inner,
+        )
+        self.dependencies = dependencies
+        self.executor = RealPackageExecutor.from_profile(
             self.profile,
-            runner=self.contract_runner,
-        )
-        self.runner_adapter = RealRunnerAdapter.from_verified_profile(
-            self.profile,
-            inner=self.inner,
-            heartbeat_interval=0.05,
-            enforce_linux_environment=False,
-        )
-        self.validator = RealOtaValidator(
-            expected_otacert_fingerprint=self.expected_sha1,
-            expected_otacert_fingerprint_algorithm="x509_der_sha1",
-            expected_device="T1057",
-            expected_sdk_level=37,
-            expected_android_release=17,
-            expected_build_type="user",
-            certificate_service=FakeCertificateService(),
-            signature_verifier=self.contract_verifier,
-        )
-        self.jobs_root = self.root / "jobs"
-        self.engine = JobEngine(
             jobs_root=self.jobs_root,
-            toolchain_store=self.importer,
-            key_injector=self.key_injector,
-            runner=self.runner_adapter,
-            validator=self.validator,
-            publisher=StagedArtifactPublisher(),
+            cache_root=self.authorized / "cache",
+            dependencies=dependencies,
         )
+        self.imported = self.executor.imported
 
     def request(self, operation: Operation) -> PackageRequest:
         if operation is Operation.FULL:
@@ -403,9 +365,8 @@ class A17M3SyntheticIntegrationTests(unittest.TestCase):
                     if operation is Operation.DOWNGRADE_WIPE
                     else None
                 )
-                manifest = self.engine.execute(
+                manifest = self.executor.execute(
                     self.request(operation),
-                    self.imported.snapshot,
                     confirmation=confirmation,
                     timeout_seconds=15,
                     job_id=job_id,
@@ -451,6 +412,39 @@ class A17M3SyntheticIntegrationTests(unittest.TestCase):
                 self.assertEqual(contract_call["argv"][1], str(job_dir / "private" / "overlay" / "releasekey.x509.pem"))
                 self.assertEqual(contract_call["argv"][2], spec.argv[-1])
                 self.assertNotIn("Whole package signature VERIFIED", manifest_text)
+                validation_path = job_dir / "evidence" / "real-ota-validation.json"
+                self.assertTrue(validation_path.is_file())
+                validation = json.loads(validation_path.read_text(encoding="utf-8"))
+                self.assertEqual(validation["adapter"], "RealOtaValidator")
+                self.assertEqual(
+                    validation["recording_wrapper"],
+                    "EvidenceRecordingRealOtaValidator",
+                )
+                self.assertTrue(validation["report"]["valid"])
+                self.assertTrue(validation["report"]["signature_verified"])
+                self.assertEqual(
+                    validation["report"]["evidence"]["signature"]["provisioning"]["binary_sha256"],
+                    self.verifier_sha256,
+                )
+                self.assertEqual(
+                    validation["report"]["evidence"]["signature"]["signed_data_sha256_digest"],
+                    SYNTHETIC_VERIFIER_DIGEST,
+                )
+
+    def test_product_executor_reports_real_adapter_provenance(self) -> None:
+        provenance = self.executor.provenance_summary()
+        self.assertEqual(provenance["profile_id"], "a17-m3-local-synthetic")
+        self.assertEqual(provenance["toolchain_id"], "a17-m3-local-synthetic")
+        self.assertEqual(provenance["toolchain_fingerprint"], self.imported.snapshot.fingerprint)
+        self.assertEqual(
+            provenance["approved_226_runtime_path"],
+            "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3",
+        )
+        self.assertEqual(provenance["approved_226_runtime_evidence_commit"], "492ddf1")
+        self.assertIn("RealRunnerAdapter", provenance["adapter_classes"])
+        self.assertIn("ContractSignatureVerifier", provenance["adapter_classes"])
+        self.assertIn("otatool.real_execution", provenance["module_source_files"])
+        self.assertTrue(provenance["module_source_files"]["otatool.real_ota"]["sha256"])
 
 
 if __name__ == "__main__":
