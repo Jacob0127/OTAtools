@@ -2,7 +2,7 @@
 
 核验日期：2026-12-25（Asia/Shanghai，UTC+08:00）
 
-本机证据窗口：2026-12-25T15:48:22+08:00 至约 2026-12-25T16:04+08:00；17:24–17:41 复核见第 11 节
+本机证据窗口：2026-12-25T15:48:22+08:00 至约 2026-12-25T16:04+08:00；17:24–17:41 历史复核见第 11 节；18:14–18:58 真实闭环见第 12 节
 
 证据分支：work/ota-m0-real-chain
 
@@ -10,16 +10,21 @@
 
 独立 worktree：C:\Users\admin38\orca\workspaces\OTAtool\ota-m0-real-chain
 
+> **2026-12-25 18:14–18:58 状态更新：路径已纠正并完成 M0 真实闭环。**
+> 架构师/负责人确认唯一授权根目录为 `/work/work1/xiaowei`；此前证据中的
+> `/work1/xiaowei` 是入口拼写错误。本 worker 仅经 Orca `--environment 226` 登记该目录，并成功生成、签名、
+> 验证了一个真实 A16_kubi 整包和一个真实 V03→V04 升级差分包；详见第 12 节。
+
 > **2026-12-25 17:24–17:41 状态更新：负责人确认 androidserver 即 226，身份门禁解除。**
 > 本 worker 仅经 Orca `--environment 226` 重新连接；实时身份再次实测为 `machineName=androidserver`、
 > `platform=linux`。重连后的 runtime 可达，但该 runtime 对授权路径 `/work1/xiaowei` 的只读探测
 > 返回 `ENOENT: no such file or directory, stat '/work1/xiaowei'`，环境医生也报告
-> `Path is not a directory: /work1/xiaowei`。因此当前阻塞已从“身份冲突”转为“226 的 Orca runtime
-> 看不到 `/work1/xiaowei`”；旧的身份阻塞段落保留为当时的历史审计记录，最新结论与命令台账见第 11 节。
+ > `Path is not a directory: /work1/xiaowei`。这是当时把授权目录误写为 `/work1/xiaowei` 的结果；
+ > 架构师已将其纠正为 `/work/work1/xiaowei`，并在第 12 节完成真实闭环。
 
 ## 1. 当时结论（历史记录；身份门禁已由第 11 节解除）
 
-以下为 16:04 时点的历史记录，不代表当前状态；最新身份与路径门禁结论见第 11 节。
+以下为 16:04 时点的历史记录，不代表当前状态；第 11 节是路径拼写错误的历史复核，最新真实闭环见第 12 节。
 
 当前不能把 M0 真实整包与差分闭环迁移到 226。负责人更新边界后，本 worker 只继续探查
 226 与 Orca 的 226 配对环境，没有再访问任何其他主机，也没有在 226 上执行任何命令。
@@ -388,7 +393,9 @@ OS、内核、CPU、内存、磁盘、权限、工具链、profile、OTAtools、
 - 本地仅向独立 worktree 的证据文档追加本审计记录，并创建本地 Git commit；不修改主工作区或
   M1 分支。
 
-## 11. 17:24–17:41 复核：身份门禁解除，但 environment 226 看不到 /work1/xiaowei
+## 11. 17:24–17:41 复核：身份门禁解除，但 environment 226 看不到 /work1/xiaowei（历史路径拼写；已由第 12 节纠正）
+
+> 历史说明：本节记录的是当时输入错误路径 `/work1/xiaowei` 的结果；唯一授权根目录已纠正为 `/work/work1/xiaowei`，见第 12 节。
 
 ### 11.1 结论先行
 
@@ -453,7 +460,7 @@ RPC。该脚本没有打印 pairing token、私钥、口令或其他环境变量
 没有继续探查；没有用其他路径推断这些文件“不存在”，只记录其在当前 226 runtime 命名空间中
 不可达。
 
-### 11.4 226 门禁总表（本节为当前状态）
+### 11.4 226 门禁总表（当时状态；路径阻塞已由第 12 节解除）
 
 | 项目 | 当前实测/判定 |
 |---|---|
@@ -481,7 +488,7 @@ RPC。该脚本没有打印 pairing token、私钥、口令或其他环境变量
 - 没有执行 source envsetup/lunch、make、clean、构建、解压、签包、刷机或网络探测其他主机。
 - 本地只写独立 worktree 的证据文档；本地 `%TEMP%` 的诊断脚本已删除。
 
-### 11.6 最小解除阻塞条件
+### 11.6 当时的最小解除阻塞步骤（已由纠正为 /work/work1/xiaowei 解决）
 
 需要 Orca 管理方在**仍为已确认 226（androidserver）的同一个 environment** 上完成任一修复：
 
@@ -493,3 +500,225 @@ RPC。该脚本没有打印 pairing token、私钥、口令或其他环境变量
 验证通过后再重建只读终端，先完成主机/依赖/空间/权限、profile、OTAtools/PAC/key 元数据采集；
 只有确认存在现成 `otatools.zip`/可用只读预构建工具链且输入完整，才可新建隔离作业目录并进入 M0
 第二阶段的整包与升级差分执行。
+
+## 12. 18:14–18:58 复核：纠正为 /work/work1/xiaowei 后完成真实 M0 闭环
+
+### 12.1 结论先行
+
+- 架构师/负责人确认唯一授权根目录是 `/work/work1/xiaowei`（两层 `work`）；此前第 11 节把入口误写为
+  `/work1/xiaowei`，导致 `ENOENT`。纠正路径后，本 worker 仍只经 Orca `--environment 226`
+  操作，实测主机名仍为 `androidserver`。
+- 18:14 的 `orca repo add --environment 226 --path /work/work1/xiaowei --kind folder --json` 返回 rc 0，
+  登记 repo id `1038e54f-06c0-4949-a94d-7ff06ed8a6cf` / worktree
+  `1038e54f-06c0-4949-a94d-7ff06ed8a6cf::/work/work1/xiaowei`。该操作只登记 Orca 元数据，没有修改目录内
+  任何既有文件。
+- 选择 A16_kubi（`1_sprd16` / T817 / Android 16 / sharkl5pro / ums512）作为目标。它具备可读的现成只读预构建
+  `OTAtools/A16_otatools_kubi`、同一设备的真实 V03 与 V04 PAC，以及项目自身 release key；公私钥配对与工具携带
+  key 的公开证书指纹均核对通过。
+- 在全新隔离目录 `/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/` 内完成：
+  - 真实整包 `full_T817_V04_20261201.zip`：3,297,044,736 bytes，SHA-256
+    `6f31010a9fb104a12d841600bcce5ee3e0693b79e21a0d2c9de8a29fbb208732`，rc 0，耗时 301.90 s。
+  - 真实升级差分 `diff_T817_V03toV04.zip`：94,481,344 bytes，SHA-256
+    `6844570a38909f1014861a3a2a6148eb660cd1f394ea276e2dcc385b9bf00505`，rc 0，耗时 235.72 s。
+- 两个输出的 ZIP CRC/解压结构 `unzip -tq` 均 PASS；`check_ota_package_signature` 对公开项目证书验证均返回
+  `Whole package signature VERIFIED` 与 `Payload signatures VERIFIED`，rc 0；`META-INF/com/android/otacert`
+  的公开证书 SHA-256 指纹均与项目 `releasekey.x509.pem` 一致。
+- 未执行清数据降级、清数据升级、刷机、`source envsetup/lunch`、`make otatools`、`clean`、源树写入或参考
+  `ota_tool` 代码复制。作业内临时目录、工具副本、验证器副本和 staging 均已清理；最终保留脱敏日志、结果 manifest
+  与两个输出 ZIP，均位于作业目录内。脱敏证据已提交并推送，详见 12.8。
+
+### 12.2 身份、目录导入和远端 cwd
+
+所有远端控制调用均只带 `--environment 226`；本机命令 cwd 为独立 worktree
+`C:\Users\admin38\orca\workspaces\OTAtool\ota-m0-real-chain`。没有访问其他主机，没有裸 SSH。
+
+| 步骤 | 精确命令/接口 | 实测结果 |
+|---|---|---|
+| 身份/可达 | `orca status --environment 226 --json`；`orca host name --environment 226 --json` | rc 0；connected、ready、appVersion=1.4.322、runtimeId=`eedcbbca-941b-49d9-bd72-cec46e9d9b88`、machineName=`androidserver`、platform=`linux`。 |
+| 导入授权根 | `orca repo add --environment 226 --path /work/work1/xiaowei --kind folder --json` | rc 0；repoId=`1038e54f-06c0-4949-a94d-7ff06ed8a6cf`、path=`/work/work1/xiaowei`、kind=folder。只登记 Orca 元数据。 |
+| 工作区发现 | `orca worktree list --environment 226 --json`；`orca worktree ps --environment 226 --json` | rc 0；worktree id=`1038e54f-06c0-4949-a94d-7ff06ed8a6cf::/work/work1/xiaowei`、path=`/work/work1/xiaowei`、environment=226。 |
+| 只读终端 | `orca terminal create --environment 226 --worktree path:/work/work1/xiaowei --title m0-readonly --keep-open --command "cd /work/work1/xiaowei && export HISTFILE=/dev/null HOME=/nonexistent && printf 'M0_READONLY_READY\\n'" --json` | rc 0；handle=`term_de366e1a-3a59-47ed-918e-f41724dbcb04`，Linux pty，无 shell 失败。 |
+| 远端 cwd/身份 | 远端 shell 的 `pwd`、`hostname`、`id`、`umask` | `/work/work1/xiaowei`、`androidserver`、`uid=1001(csandroid226) gid=1001(csandroid226) groups=1001(csandroid226)`、umask `0002`。 |
+
+### 12.3 零写入采集：主机、文件系统、权限与依赖
+
+所有以下采集命令均只读；在创建作业目录之前完成，未创建测试文件或远端临时文件。
+
+#### 12.3.1 OS、CPU、内存、磁盘、挂载与权限
+
+| 项目 | 远端 cwd `/work/work1/xiaowei` 实测 |
+|---|---|
+| OS/内核/架构 | `uname -srmo`：Linux 5.4.0-150-generic x86_64 GNU/Linux；`/etc/os-release`：Ubuntu 18.04.6 LTS (Bionic Beaver)。 |
+| 用户/组/umask | csandroid226，uid=1001，gid=1001，groups=1001；umask 0002。 |
+| CPU | `lscpu`：Intel(R) Xeon(R) Platinum 8171M CPU @ 2.60GHz；104 logical CPUs，2 sockets，26 cores/socket，2 threads/core，2 NUMA nodes。 |
+| 内存 | `free -b`：total 134,808,895,488 bytes，available 86,273,691,648 bytes；swap total 59,999,514,624 bytes。 |
+| 容量（采集时） | `df -B1 /work/work1/xiaowei`：filesystem `/work/work1/`，total 3,601,624,899,584，used 2,924,882,001,920，available 676,726,120,448，use 82%。 |
+| inode | `df -i /work/work1/xiaowei`：total 223,404,032，used 27,915,788，available 195,488,244，use 13%。 |
+| 挂载来源 | `findmnt -T /work/work1/xiaowei -J`：可见 `/work/work1` 上 `/dev/nvme1n1p4 ext4 rw,relatime` 及 `/work/work1/ esn_cfs rw,relatime` 两行；`df -T` 报告工作卷为 `/work/work1/ esn_cfs`。 |
+| 目录权限 | `stat -c "%A %a %U:%G %n" /work/work1/xiaowei`：drwxr-xr-x 755 csandroid226:csandroid226。 |
+| 写能力测试 | `test -r`、`test -x`、`test -w` 分别返回 rc 0/0/0；没有创建测试文件。曾尝试 `test -wx` 但 Bash 报 unary operator expected、rc 2，因此改用三个独立测试判定 r/x/w 均真。 |
+| 作业后容量快照 | 18:53 只读 `df -T`：total 3,517,211,816 KiB、used 3,014,956,952 KiB、available 502,238,480 KiB、86%。该快照在真实打包与并发主机活动后取得，不再用于初始门禁余量判断。 |
+
+#### 12.3.2 工具路径与版本
+
+| 工具 | 实测路径 / 版本 | 判定 |
+|---|---|---|
+| bash | /bin/bash；GNU bash 4.4.20(1)-release | 可用 |
+| make | /usr/bin/make；GNU Make 4.1 | 可用；本次未调用 make |
+| python3 | /usr/bin/python3；Python 3.6.9 | 可用 |
+| pip / venv | command -v pip3 缺失；`python3 -m pip` 报 No module named pip；venv 导入成功但 ensurepip 缺失（`ModuleNotFoundError: ensurepip`） | pip/venv 不可用于建环境；不妨碍本次预构建 OTAtools 运行 |
+| unzip / zip | /usr/bin/unzip；UnZip 6.00；/usr/bin/zip；Zip 3.0 | 可用 |
+| perl | /usr/bin/perl；v5.26.1 | 可用；PAC 解包依赖已正常执行 |
+| java / javac | /usr/bin/java、/usr/bin/javac；OpenJDK 1.8.0_362 | 可用；signapk.jar 实际签名成功 |
+| openssl | /usr/bin/openssl；OpenSSL 1.1.1 (2018-09-11) | 可用 |
+| sha256sum | /usr/bin/sha256sum；GNU coreutils 8.28 | 可用 |
+| ldd / file | /usr/bin/ldd (Ubuntu GLIBC 2.27-3ubuntu1.5) 2.27；/usr/bin/file 5.32 | 可用 |
+| git | /usr/bin/git；git 2.46.0 | 可用；未对 SPRD 树执行 git 写操作 |
+| bc | /usr/bin/bc；bc 1.07.1 | 可用 |
+| awk | /usr/bin/awk；mawk 1.3.3 | 可用 |
+| sed | /bin/sed；GNU sed 4.4 | 可用 |
+| grep | 实际二进制 /bin/grep；GNU grep 3.1 | 可用；交互 shell 的 alias 已用 `type -P` 澄清 |
+| xargs | /usr/bin/xargs；GNU findutils 4.7.0-git | 可用 |
+| timeout | /usr/bin/timeout；GNU coreutils 8.28 | 可用 |
+| flock | /usr/bin/flock；util-linux 2.31.1 | 可用 |
+| realpath | /usr/bin/realpath；GNU coreutils 8.28 | 可用 |
+
+#### 12.3.3 OTAtools 真实文件类型、可执行位、ELF 依赖与指纹
+
+| 文件 | stat / file | ldd | SHA-256 |
+|---|---|---|---|
+| A16 预构建 OTAtools `out/host/linux-x86/bin/ota_from_target_files` | mode 755；ELF 64-bit LSB shared object, x86-64, dynamically linked；21,660,672 bytes | 无 not found（glibc/libdl/libpthread/libm/librt/libutil/libgcc_s） | `904f59e79b90e0c5ad7dd8a513afde8f52374c6a16caf13fbed9e83608688769` |
+| A16 `add_img_to_target_files` | mode 755；ELF 64-bit x86-64；21,689,474 bytes | 无缺失库 | `c0d6031c4d32849ed2350d39ca6db750847cedc225d9bf71ed000f2dd4d812a8` |
+| A16 `avbtool` | mode 755；ELF 64-bit x86-64；19,264,191 bytes | 无缺失库 | `f6815ec55c258720286aed36b436eda4e78973c27bc6bd36b4d9be1caa4d6973` |
+| A16 releasetools `ota_from_pac_files` | mode 755；Bourne-Again shell script executable；8,568 bytes | 脚本由 /bin/bash 执行 | `93186d06feef919217263f3b2a6240ad3585899953cf5d23e8f00d385323789e` |
+| A16 releasetools `target_files_from_pac` | mode 755；Python script executable；56,458 bytes | 系统 python3 3.6.9 可执行 | `1f8c0e77238796392e2f4cb75e56a186c5186773d29f3148d97556fd6ae17dbf` |
+| A17 代表性 `out/host/linux-x86/bin/avbtool` | mode 755；ELF 64-bit x86-64；22,921,531 bytes | 无缺失库 | `e32e02591c36e4c2871578c3f57f377766b1366f84e6197b4cfb7f34c63fa6d5` |
+| A17 `ota_from_pac_files` / `ota_from_target_files` | mode 755；Bash 8,730 bytes / ELF 64-bit x86-64 | 脚本/ELF 可执行；未用于最终生成 | 脚本 `cc775e37c07c57f9f33bb5dced6a43b10ff8ee7e5bdb23d8fbbc440d698f53ca`；ELF `142ec52db431f9f13f1eabd4277acf6c5d0156553ea92b5e1d67b6edfa888ab8` |
+
+### 12.4 A17 / A16_kubi profile、输入与工具链门禁
+
+#### 12.4.1 profile 原文与派生值
+
+| 字段 | A17：`4_sprd17` | A16_kubi：`1_sprd16` |
+|---|---|---|
+| `jzhk_current_env` 元数据 | mode 664、446 bytes、mtime 2026-12-25 11:19:18 +0800、SHA-256 `d3ef25127bc134d8478cb90f17afda41c8baaf79b72fbe6f6cbcb2d4c15de019` | mode 664、321 bytes、mtime 2026-12-01 16:55:44 +0800、SHA-256 `613b52c9a44778c925034e438e98aee86b17e2fc882d56db7cce535f7511cd73` |
+| target_project / build_variant / BUILD_NUMBER | `j53_d3ef_t610_hd_800_1280_kubi_t1057` / userdebug / 20261222 | `j53_d3ef_t610_800_1340_kubi_T817` / userdebug / 20261201 |
+| branch / commit | `j53_d3ef_t610_hd_800_1280_kubi_t1057` / `883ec74106d8d9ac6d2b704ac2a41601995c9987` | `j53_d3ef_t610_800_1340_kubi_T817` / `64e2762bdf38d5ab51984b04421b7b75109dd15f` |
+| `jzhk_product_info` | 4,707 bytes、mode 775、SHA-256 `173ad59c7b627558fb70e4277ce42c933a850cffc1ca1e8e30df9b3d183dcea3`；ALLDOCUBE / T1057 / iPlay80；base OS 原文含 `T1057:17` | 1,528 bytes、mode 775、SHA-256 `c7e07a02a2af63e5bd03768025b13376540b79d903f511b977c85c068e145f8c`；ALLDOCUBE / T817 / iPlay80Mini |
+| 目标 mk | `jzhk/mk/j53_d3ef_t610_hd_800_1280_kubi_t1057.mk`，mode 775、967 bytes、SHA-256 `6b6c7e5e53f6cce9cc92f2305f39b6723afda838a32cec7be7605d1b66e63ac8` | `jzhk/mk/j53_d3ef_t610_800_1340_kubi_T817.mk`，mode 775、1,967 bytes、SHA-256 `513ca3c7d752fe0b355f9e7c253012688aecce5d79ebcbe50679102eae52bdc8` |
+| jzhk_source_project | ums512_full_64only；`4_sprd17/mk` 的 case 映射为 platform_soc=sharkl5pro、chip=ums512 | ums512_1h10_Natv；`1_sprd16/mk` 的 case 映射为 platform_soc=sharkl5pro、chip=ums512 |
+| split_build lunch 原文/日志 | mk 第 1223/1231 行导出 `split_build_lunch="${jzhk_source_project}_k618-rr-${build_variant}-gms"`，代入为 `ums512_full_64only_k618-rr-userdebug-gms` | mk 第 764-771 行与 split 日志给出 `ums512_1h10_Natv_k515-userdebug-gms` |
+| 组件 lunch（已有 split 日志） | system/android_others `ussi_arm64_full_64only-unisoc_release-userdebug-gms`；vendor `ugvi_arm64_full_64only-unisoc_release-userdebug`；vnd_others `ums512_full_64only-unisoc_release-userdebug`；kernel `uck_arm64_kernel6.18-userdebug`；bsp `ums512_full-userdebug` | system/android_others `ussi_arm64_full-userdebug-gms`；vendor `usvi_ums512_arm64_full-userdebug`；odm `ums512_1h10_Natv-userdebug`；bsp/bootloader/secure/kernel `ums512_1h10_Natv_k515-userdebug-androidt` |
+| out_dir（日志/产物路径） | SYS/out_system、SYS/out_android_others、VND/out_vendor、VND/out_vnd_others、KERNEL/out、VND/bsp/out、VND/out_merge/dist/`ums512_full_64only_k618-rr-userdebug-gms` | SYS/out_system、SYS/out_android_others、VND/out_vendor、VND/out_odm、VND/bsp/out、VND/out_merge/dist/`ums512_1h10_Natv_k515-userdebug-gms` |
+| 实际 Android/SDK（已有产物 build.prop，非运行 lunch） | 目标产物 `SYSTEM/build.prop`：ro.build.version.release=17、sdk=37、display.id=`T1057_B17_V02_20261225`、type=userdebug、tags=release-keys | 项目 `system/build.prop`：release=16、sdk=36、display.id=`T817_B16_V04_20261201`、type=userdebug、tags=release-keys；选中 PAC 自带 prop 的 V03/V04 为 T817:16、sdk36、type=user |
+| 工具链来源 | 现有只读 `OTAtools/A17_otatools`；项目 `VND/out_merge/android_others_artifacts/ussi_arm64_full_64only-unisoc_release-userdebug-gms/split_build_otatools.zip` 也存在 | 选中现有只读 `OTAtools/A16_otatools_kubi`；工具文件指纹见 12.3.3 |
+
+说明：以上 lunch/out_dir 来自已有配置与既有 `log/*_split_build.log` 原文，未运行
+`source build/envsetup.sh`、`lunch`、`make` 或项目 `mk` 脚本。A16 当前 profile 的
+build_variant 为 userdebug，而本次选中对外 PAC V03/V04 的构建属性为 user；两者同为 T817:16、
+同 release key、同 SoC/平台。该差异作为镜像签名和真机升级验证时的残留条件明确保留。
+
+#### 12.4.2 现成工具包、PAC 和 release key 门禁
+
+- A17 发现现成 `/work/work1/xiaowei/4_sprd17/VND/out_merge/android_others_artifacts/ussi_arm64_full_64only-unisoc_release-userdebug-gms/split_build_otatools.zip`：
+  mode 664、744,032,684 bytes、mtime 2026-12-25 12:38:23 +0800、SHA-256
+  `fcab5332714fa8aa51d8b731d55a04469ee738bb268594bc03152066d5540c1d`；`unzip -tq` PASS，rc 0。
+- A16 没有以 `otatools.zip` 命名的包；但 `/work/work1/xiaowei/OTAtools/A16_otatools_kubi` 是现有只读预构建
+  OTAtools，包含可执行的 Bash/Python/ELF 工具，本次成功直接使用后确认不是“缺少可用工具链”。因此不触发
+  `make otatools` 构建路径。
+- 选用 A16 V03→V04 输入，全部为只读现存文件：
+
+| 输入 | 路径 | 权限 / 大小 / mtime | SHA-256 / 版本事实 |
+|---|---|---|---|
+| base PAC | `/work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V03_20261117.pac` | mode 744、5,062,450,568 bytes、2026-11-17 22:06:10 +0800 | SHA-256 `1cbb322be556c7807789bcd85ec5c1b9b43cf2e7bb049df8dce0d5da29142101`；prop SHA-256 `45ffbe2a1aa0e6124af40dd1607f78372d30d52327d768e12e3a27fecee20232`；T817_B16_V03_20261117，T817:16/sdk36，type=user |
+| target PAC | `/work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V04_20261201.pac` | mode 764、5,062,663,560 bytes、2026-12-01 16:10:21 +0800 | SHA-256 `fe4fb6a05597f7d8f9b36081dd5b0feae907de63af90aae139584219a052d97f`；prop SHA-256 `6ef643bd633250d6768f1d940ddb3de6ef396156471fcb1ba8c3ad93bfd98aa4`；T817_B16_V04_20261201，T817:16/sdk36，type=user |
+| 项目 release key | `/work/work1/xiaowei/1_sprd16/SYS/vendor/sprd/release/apk_key/releasekey.pk8` + `.x509.pem` | 1218 bytes / 1419 bytes，mode 775，mtime 2026-10-15 20:48:20 +0800 | 程序内部 PK8 导出公钥与证书公钥比较：`MATCH`；公开证书 SHA-256 指纹 `C8:BE:8F:C1:C5:E1:50:3F:CD:28:30:6D:21:F7:F1:FF:6E:4A:E4:F2:7B:35:AF:2D:09:8F:B0:CB:E8:70:D0:25`；与 `OTAtools/A16_otatools_kubi/release_T817` 证书指纹一致 |
+
+密钥安全：只输出存在性/权限/大小、match 结果和公开证书指纹；没有输出 pk8/pem 内容、私钥哈希或任何口令。
+工具内部签名直接读取原只读 key 前缀 `/work/work1/xiaowei/1_sprd16/SYS/vendor/sprd/release/apk_key/releasekey`；
+没有把项目 key 注入共享缓存或单独写入 job。
+
+### 12.5 隔离作业、失败记录、真实整包与真实升级差分
+
+作业根 `/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi` 在创建前经 `test -e` 确认不存在；
+18:15 左右以 `umask 077` 新建 `bin/tmp/home/logs/out/manifests/staging`，均 mode 700。后续所有临时文件、
+日志、工具副本、验证器副本与 OTA 均在此 run 下；没有写入 SPRD SYS/VND/jzhk/out 或原 OTAtools。
+
+为满足 `target_files_from_pac.GetUnpacTool()` 要求 cwd 为 OTAtools 根、同时原工具脚本硬编码
+`mktemp -d "/tmp/ota-from-pac-XXXXXX"`，采用两项 job 内隔离措施：
+
+1. `cp -a` 只复制原 A16 预构建工具子集 `build/device/out/Guide.txt`（613 MB，不含 T817 PAC 与
+   release_T817 目录）到 `job/tools/A16_otatools_kubi`，随后 `chmod -R a-w`，使副本只读；工具文件哈希与
+   原件一致（见 12.3.3）。cwd 指向这一 job 内只读工具根，不写原 OTAtools。
+2. 在 `job/bin/mktemp` 写 187 字节、mode 700 的 mktemp 包装器（SHA-256
+   `2dfeb4e16bdf2ba0575bd43b5c9723ac0879e0e4c90adc5bdc3f92df21386e37`），仅把模板
+   `/tmp/ota-from-pac-XXXXXX` 改为 `--tmpdir=$M0_JOB_TMP`；`PATH` 前缀该目录，`TMPDIR/TEMP/TMP/HOME/XDG_CACHE_HOME`
+   全部指向 job，并设 `PYTHONDONTWRITEBYTECODE=1`。实际日志中的 PAC 解包、target dir、签名和 zip2zip 临时路径
+   全部位于 `job/tmp/`。
+
+真实尝试与退出码：
+
+| 尝试 | cwd | 精确 argv（核心） | rc / 耗时 | 日志与结论 |
+|---|---|---|---:|---|
+| 整包尝试 1（失败） | `job/`（未在工具根） | 原只读 `A16.../releasetools/ota_from_pac_files -z -p sharkl5pro -k <项目 releasekey 前缀> -t V04 -o <job/out/full...zip>` | rc 1 / 0.22 s | `logs/full.log`、`logs/full.time`：target_files_from_pac 的 `GetUnpacTool` 因 cwd 不在 OTAtools 根而找错 `pac_tools/unpac_perl/unpac.pl`；无输出。保留失败证据。 |
+| 整包尝试 2（失败） | `job/tools/A16_otatools_kubi` | job 内只读副本的 `ota_from_pac_files -z -p sharkl5pro -k <releasekey 前缀> -t V04 -o <job/out/full...zip>` | rc 1 / 581.13 s | `logs/full2.log`、`logs/full2.time`：真实 V04 PAC 已解包/生成 target 文件，但 `-o` 被脚本解释为 override timestamp/保留数据降级开关（输出本应是位置参数），底层报 `ValueError: Cannot generate downgradable full OTAs`；tmp 已自动清空、无输出。保留失败证据。 |
+| 整包尝试 3（成功） | `job/tools/A16_otatools_kubi` | `.../ota_from_pac_files -p sharkl5pro -k /work/work1/xiaowei/1_sprd16/SYS/vendor/sprd/release/apk_key/releasekey -t /work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V04_20261201.pac /work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out/full_T817_V04_20261201.zip` | rc 0 / 301.90 s | `logs/full3.argv.txt`、`logs/full3.log`（319,298 bytes）、`logs/full3.time`；开始 2026-12-25 18:33:30 +0800，结束 18:38:32 +0800。生成并签名真实 output。 |
+| 升级差分（成功） | `job/tools/A16_otatools_kubi` | `.../ota_from_pac_files -p sharkl5pro -k /work/work1/xiaowei/1_sprd16/SYS/vendor/sprd/release/apk_key/releasekey -b /work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V03_20261117.pac -t /work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V04_20261201.pac /work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out/diff_T817_V03toV04.zip` | rc 0 / 235.72 s | `logs/diff.argv.txt`、`logs/diff.log`（6,524,477 bytes）、`logs/diff.time`；开始 2026-12-25 18:44:03 +0800，结束 18:47:59 +0800。V03 与 V04 两个真实 PAC 均解包并参与 A/B delta 生成。 |
+
+关键内部步骤（均从脱敏 helper 日志可追溯，日志未打印任何密钥值）：
+
+- 整包日志确认 `target_files_from_pac -v -j sharkl5pro V04 .../new_targetfile_dir/`，随后
+-  `ota_from_target_files -v --disable_fec_computation -k <releasekey 前缀> .../new_targetfile_dir/ .../full...zip`，
+  生成 `payload.bin` 后由 `payload_signer` 用项目释放 key 签名（267-byte metadata signature），再由
+  `signapk.jar -w` 对整包签名；结束日志 `done.`，rc 0。
+- 差分包日志确认先解包 V03 为 `old_targetfile_dir`，再解包 V04 为 `new_targetfile_dir`，运行
+-  `ota_from_target_files ... -k <releasekey 前缀> -i .../old_targetfile_dir/ .../new_targetfile_dir/ .../diff...zip`，
+  `delta_generator` 完成差分 payload 签名，随后 `signapk.jar -w` 签整包；结束日志 `done.`，rc 0。
+
+### 12.6 输出 SHA-256、结构、签名与公开证书检查
+
+| 检查项 | 整包 | V03→V04 升级差分 |
+|---|---|---|
+| 路径 | `/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out/full_T817_V04_20261201.zip` | `/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out/diff_T817_V03toV04.zip` |
+| 权限/大小/mtime | mode 600、3,297,044,736 bytes、2026-12-25 18:38:29 +0800 | mode 600、94,481,344 bytes、2026-12-25 18:47:56 +0800 |
+| SHA-256（实测） | `6f31010a9fb104a12d841600bcce5ee3e0693b79e21a0d2c9de8a29fbb208732`（`sha256sum` 14.79 s） | `6844570a38909f1014861a3a2a6148eb660cd1f394ea276e2dcc385b9bf00505`（0.43 s） |
+| ZIP 完整性 | `unzip -tq` 报 No errors detected，rc 0；共 6 entries：META-INF/com/android/metadata、metadata.pb、care_map.pb、payload.bin、payload_properties.txt、META-INF/com/android/otacert | 同左，6 entries，`unzip -tq` PASS，rc 0 |
+| OTA 类型/设备 | `ota-type=AB`、`pre-device=T817`、post-sdk-level=36；`payload_properties.txt`：FILE_SIZE=3,297,038,426、METADATA_SIZE=140,076，并含 FILE_HASH/METADATA_HASH | `ota-type=AB`、`pre-device=T817`、post-sdk-level=36；FILE_SIZE=94,474,105、METADATA_SIZE=6,355,332；含 FILE_HASH/METADATA_HASH |
+| build 元数据 | `post-build=ALLDOCUBE/iPlay80Mini/T817:16/BP2A.250605.031.A3/20261201:user/release-keys`；post-build-incremental=20261201；post-security-patch-level=2026-11-05 | `pre-build=ALLDOCUBE/iPlay80Mini/T817:16/BP2A.250605.031.A3/20261117:user/release-keys`；pre-build-incremental=20261117；post-build=`.../20261201:user/release-keys`；post-build-incremental=20261201；post-security-patch-level=2026-11-05 |
+| OTA 内公开证书 | `unzip -p ... META-INF/com/android/otacert \| openssl x509 -noout -fingerprint -sha256 -subject`：SHA-256 `C8:BE:8F:C1:C5:E1:50:3F:CD:28:30:6D:21:F7:F1:FF:6E:4A:E4:F2:7B:35:AF:2D:09:8F:B0:CB:E8:70:D0:25`，subject=C=CN, ST=GUANGDONG, L=sz, O=blackview, OU=blackview, CN=blackview | 同左，fingerprint 完全一致 |
+| 独立签名验证 | job 内只从 A17 现成 `split_build_otatools.zip` 提取的 `check_ota_package_signature`（24,719,502 bytes，SHA-256 `91a3b81abfe2702d9a938613d833fdbb7caadcaf4b3b0c039653e1d391b8d893`）读取公开项目 `releasekey.x509.pem`：rc 0、27.81 s；`Whole package signature VERIFIED`（SHA-256 signed-data digest `788844b6392c608fa33064698696f972a2365889b07f3a9732e44b81e41c3650`）且 `Payload signatures VERIFIED` | 同一验证器：rc 0、1.03 s；`Whole package signature VERIFIED`（SHA-256 signed-data digest `b5eec6c16612009625197a7023fbec7a76ec507f9fc6f5b6b4d16a062b039519`）且 `Payload signatures VERIFIED` |
+| 验证日志 | `logs/full_verify.log`（494 bytes）、`logs/full_verify.time` | `logs/diff_verify.log`（494 bytes）、`logs/diff_verify.time` |
+| 与既有只读 OTA 对照 | 不适用 | 输出 SHA-256 与只读 `OTAtools/A16_otatools_kubi/T817/update_T817_V03toV04.zip` 的 SHA-256 完全相同（两者均 94,481,344 bytes）；仅做哈希对照，没有运行参考 `ota_tool` 或复制其代码。 |
+
+作业内脱敏结果 manifest：job/manifests/m0-real-result.json（2,288 bytes、mode 600、SHA-256
+`6572b70ab06b1767ae209f7a5caaf4e135d2e23d1147429ca3533de034c10218`，python3 -m json.tool rc 0）；不含任何密钥内容。
+
+### 12.7 写入目录、密钥、清理与只读证明
+
+- 本 run 创建的远端路径只包括新父目录 `/work/work1/xiaowei/ota_jobs/` 和
+  `/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/` 及其内部子目录；原项目、参考 `ota_tool`、原
+  OTAtools、PAC 输入及 key 均未改。原工具三文件在运行后重新哈希与运行前一致；原 `jzhk_current_env`、项目 key
+  和两个 PAC 的 mode/size/mtime 复核未变。
+- 成功和失败尝试后，工具脚本的 my_exit 自动删除 job/tmp 下的临时解包目录；失败尝试 1/2 没有留下输出。
+- 成功验证后已在 job 内执行清理：先 `realpath` 确认待删路径均严格位于本次 RUN 下，再
+  `chmod -R u+w "$RUN/tools"` 后删除 job 内工具副本（613 MB）、验证器副本（24 MB）、wrapper bin、HOME/staging
+  与空 tmp；`CLEANUP_RC=0`。清理命令未触及原只读 `OTAtools/A16_otatools_kubi`。
+- 清理前扫描 job 内 key-like 文件仅有随只读工具副本复制的 5 个 `build/target/product/security/` 默认文件（路径与
+  权限/大小统计，没有读取内容）；清理后 `KEY_REMAINING=0`。项目 release key 从未复制进 job 或共享缓存。
+- 清理后 job 最终只保留 `logs/`（17 个脱敏 argv/log/time 文件，共约 6.7 MB）、`manifests/m0-real-result.json` 与
+  `out/` 两个 OTA ZIP；目录 mode 700，文件 mode 600。日志全量 secret-marker 扫描
+  （`BEGIN ... PRIVATE KEY` / 长 Base64 私钥签名形态）无命中。
+- 没有运行 `source envsetup.sh`、`lunch`、`make`、`clean`、`make otatools`、项目 `mk` 脚本、
+  参考 `ota_tool`、清数据降级（`-d`/`-w`）、不擦数据降级（成功命令也未带 `-o`）或刷机。
+- 本机只改独立 worktree 的此证据文档并提交推送；未改 D:\ideaCode\OTAtool 主工作区、未提交大型二进制或密钥。
+
+### 12.8 残余限制与交付
+
+- 整包和升级差分均真实生成、签名并完成 ZIP/AB payload 结构检查与独立签名验证；**未在真机执行升级安装**
+  （任务明确禁止刷机）。设备端安装/升级兼容性仍需后续在对应 T817 基准版本上独立验证。
+- A16 选中输入是 T817 user PAC 的 V03→V04；当前 `1_sprd16` profile 是 userdebug。证书/设备/Android 16
+  一致，但 build type 的差异应在设备验收前确认。没有伪造或改写 PAC、target props 或 SPRD 源树来强行对齐。
+- 主机缺少 pip/venv/ensurepip，但预构建 OTAtools 所需依赖完整且整包、差分、签名、验证全部成功，因此不构成
+  M0 阻塞。
+- 本地交付：分支 `work/ota-m0-real-chain`，基线 commit dc990d286ee4061a48ee60f40adadd5dd95643ee；本次仅更新本证据
+  文档并提交推送，未加入独立 PoC/代码或大型二进制。
