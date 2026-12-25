@@ -210,6 +210,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual(int(ExitCode.PROFILE_NOT_VERIFIED), 4)
         self.assertEqual(int(ExitCode.PREFLIGHT_FAILED), 5)
         self.assertEqual(int(ExitCode.PLANNING_ERROR), 6)
+        self.assertEqual(int(ExitCode.CONFIRMATION_REQUIRED), 7)
+        self.assertEqual(int(ExitCode.JOB_EXECUTION_FAILED), 8)
+        self.assertEqual(int(ExitCode.JOB_TIMED_OUT), 9)
+        self.assertEqual(int(ExitCode.JOB_CANCELLED), 10)
+        self.assertEqual(int(ExitCode.ARTIFACT_ERROR), 11)
+        self.assertEqual(int(ExitCode.JOB_STATE_ERROR), 12)
+        self.assertEqual(int(ExitCode.JOB_NOT_FOUND), 13)
+        self.assertEqual(int(ExitCode.CLEANUP_FAILED), 14)
+        self.assertEqual(int(ExitCode.POLICY_VIOLATION), 15)
         self.assertEqual(int(ExitCode.INTERNAL_ERROR), 70)
 
 

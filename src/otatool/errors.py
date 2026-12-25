@@ -15,6 +15,15 @@ class ExitCode(IntEnum):
     PROFILE_NOT_VERIFIED = 4
     PREFLIGHT_FAILED = 5
     PLANNING_ERROR = 6
+    CONFIRMATION_REQUIRED = 7
+    JOB_EXECUTION_FAILED = 8
+    JOB_TIMED_OUT = 9
+    JOB_CANCELLED = 10
+    ARTIFACT_ERROR = 11
+    JOB_STATE_ERROR = 12
+    JOB_NOT_FOUND = 13
+    CLEANUP_FAILED = 14
+    POLICY_VIOLATION = 15
     INTERNAL_ERROR = 70
 
 
@@ -70,6 +79,55 @@ class PreflightFailedError(OtaToolError):
 class PlanningError(OtaToolError):
     exit_code = ExitCode.PLANNING_ERROR
     code = "PLANNING_ERROR"
+
+
+class ConfirmationRequiredError(OtaToolError):
+    exit_code = ExitCode.CONFIRMATION_REQUIRED
+    code = "CONFIRMATION_REQUIRED"
+
+    def __init__(self, operation: str) -> None:
+        super().__init__(
+            f"operation {operation!r} requires an explicit second confirmation",
+            details={"operation": operation},
+        )
+
+
+class PolicyViolationError(OtaToolError):
+    exit_code = ExitCode.POLICY_VIOLATION
+    code = "POLICY_VIOLATION"
+
+
+class JobStateError(OtaToolError):
+    exit_code = ExitCode.JOB_STATE_ERROR
+    code = "JOB_STATE_ERROR"
+
+
+class JobNotFoundError(OtaToolError):
+    exit_code = ExitCode.JOB_NOT_FOUND
+    code = "JOB_NOT_FOUND"
+
+
+class CleanupFailedError(OtaToolError):
+    exit_code = ExitCode.CLEANUP_FAILED
+    code = "CLEANUP_FAILED"
+
+
+class ArtifactError(OtaToolError):
+    exit_code = ExitCode.ARTIFACT_ERROR
+    code = "ARTIFACT_ERROR"
+
+
+class ArtifactValidationError(ArtifactError):
+    code = "ARTIFACT_VALIDATION_FAILED"
+
+
+class ArtifactPublishError(ArtifactError):
+    code = "ARTIFACT_PUBLISH_FAILED"
+
+
+class ToolchainIntegrityError(OtaToolError):
+    exit_code = ExitCode.PREFLIGHT_FAILED
+    code = "TOOLCHAIN_INTEGRITY_FAILED"
 
 
 class InternalError(OtaToolError):
