@@ -21,6 +21,8 @@ OPERATION_INPUTS: dict[Operation, tuple[str, ...]] = {
     Operation.DOWNGRADE_KEEP: ("base_package", "target_package"),
 }
 
+DOWNGRADE_WIPE_CONFIRMATION_TOKEN = "DOWNGRADE_WIPE"
+
 
 class CheckStatus(str, Enum):
     OK = "ok"
@@ -215,5 +217,6 @@ class JobPlan:
             "jobs": self.jobs,
             "destructive": self.destructive,
             "confirmation_required": self.destructive,
+            "confirmation_token": DOWNGRADE_WIPE_CONFIRMATION_TOKEN if self.destructive else None,
             "warnings": list(self.warnings),
         }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import platform as platform_module
 import re
 import sys
@@ -16,6 +17,7 @@ from .errors import (
     OtaToolError,
     UsageError,
 )
+from .job_store import JobStore
 from .models import (
     CheckResult,
     CheckStatus,
@@ -224,8 +226,53 @@ def handle_package_plan(args: argparse.Namespace) -> dict[str, Any]:
     )
 
 
+def _positive_stale_after(value: float) -> float:
+    if not math.isfinite(value) or value <= 0:
+        raise UsageError("--stale-after-seconds must be positive and finite")
+    return value
+
+
+def handle_job_list(args: argparse.Namespace) -> dict[str, Any]:
+    stale_after = _positive_stale_after(args.stale_after_seconds)
+    store = JobStore(args.jobs_dir)
+    records = store.list_jobs(stale_after_seconds=stale_after)
+    return _envelope(
+        "job list",
+        ok=True,
+        exit_code=ExitCode.SUCCESS,
+        data={"jobs_dir": str(store.root), "jobs": [record.to_dict() for record in records]},
+    )
+
+
+def handle_job_show(args: argparse.Namespace) -> dict[str, Any]:
+    stale_after = _positive_stale_after(args.stale_after_seconds)
+    store = JobStore(args.jobs_dir)
+    manifest = store.load(args.job_id)
+    stale = store.detect_stale(manifest=manifest, stale_after_seconds=stale_after)
+    return _envelope(
+        "job show",
+        ok=True,
+        exit_code=ExitCode.SUCCESS,
+        checks=(),
+        data={"manifest": manifest.to_dict(), "stale": stale.to_dict()},
+    )
+
+
+def handle_job_cancel(args: argparse.Namespace) -> dict[str, Any]:
+    store = JobStore(args.jobs_dir)
+    data = store.request_cancel(args.job_id)
+    return _envelope("job cancel", ok=True, exit_code=ExitCode.SUCCESS, checks=(), data=data)
+
+
+def handle_job_clean(args: argparse.Namespace) -> dict[str, Any]:
+    stale_after = _positive_stale_after(args.stale_after_seconds)
+    store = JobStore(args.jobs_dir)
+    result = store.clean(args.job_id, stale_after_seconds=stale_after)
+    return _envelope("job clean", ok=True, exit_code=ExitCode.SUCCESS, checks=(), data=result.to_dict())
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = JsonArgumentParser(prog="otatool", description="OTAtool M1 validation and dry-run planner")
+    parser = JsonArgumentParser(prog="otatool", description="OTAtool profiles, planning and controlled M2 jobs")
     subparsers = parser.add_subparsers(dest="command", required=True, parser_class=JsonArgumentParser)
 
     doctor = subparsers.add_parser("doctor", help="check runtime and optionally validate a profile")
@@ -262,6 +309,31 @@ def build_parser() -> argparse.ArgumentParser:
     plan = package_sub.add_parser("plan", help="show a complete dry-run job plan without side effects")
     add_package_arguments(plan)
     plan.set_defaults(handler=handle_package_plan)
+
+    job = subparsers.add_parser("job", help="inspect, cancel or clean isolated job directories")
+    job_sub = job.add_subparsers(dest="job_command", required=True, parser_class=JsonArgumentParser)
+
+    job_list = job_sub.add_parser("list", help="list job manifests and stale markers")
+    job_list.add_argument("--jobs-dir", metavar="PATH", required=True)
+    job_list.add_argument("--stale-after-seconds", type=float, default=86400.0)
+    job_list.set_defaults(handler=handle_job_list)
+
+    job_show = job_sub.add_parser("show", help="show one manifest and stale status")
+    job_show.add_argument("--jobs-dir", metavar="PATH", required=True)
+    job_show.add_argument("--job-id", required=True)
+    job_show.add_argument("--stale-after-seconds", type=float, default=86400.0)
+    job_show.set_defaults(handler=handle_job_show)
+
+    job_cancel = job_sub.add_parser("cancel", help="write a cancel-request marker for an active job")
+    job_cancel.add_argument("--jobs-dir", metavar="PATH", required=True)
+    job_cancel.add_argument("--job-id", required=True)
+    job_cancel.set_defaults(handler=handle_job_cancel)
+
+    job_clean = job_sub.add_parser("clean", help="clean transient workspace of a terminal or stale job")
+    job_clean.add_argument("--jobs-dir", metavar="PATH", required=True)
+    job_clean.add_argument("--job-id", required=True)
+    job_clean.add_argument("--stale-after-seconds", type=float, default=86400.0)
+    job_clean.set_defaults(handler=handle_job_clean)
     return parser
 
 
@@ -270,6 +342,8 @@ def _command_name(args: argparse.Namespace) -> str:
         return f"profile {args.profile_command}"
     if args.command == "package" and getattr(args, "package_command", None):
         return f"package {args.package_command}"
+    if args.command == "job" and getattr(args, "job_command", None):
+        return f"job {args.job_command}"
     return str(getattr(args, "command", "otatool"))
 
 

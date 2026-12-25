@@ -1,77 +1,123 @@
-"""Interfaces reserved for M2 execution components.
-
-No implementation in this module launches processes, reads key material or
-writes artifacts. Implementations belong to later milestones.
-"""
+"""Protocols for M2 adapters and the future real toolchain/key integration."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, Sequence, runtime_checkable
+from typing import Protocol, runtime_checkable
 
-from .models import CheckResult, JobPlan, ProjectProfile
-from .profile import ensure_verified_for_execution
-
-
-class ExecutionGate:
-    """Mandatory verification guard for every real execution entry point."""
-
-    @staticmethod
-    def require_verified(profile: ProjectProfile) -> None:
-        ensure_verified_for_execution(profile)
-
-
-@dataclass(frozen=True)
-class ExecutionResult:
-    argv: tuple[str, ...]
-    returncode: int
-    stdout_path: str | None = None
-    stderr_path: str | None = None
-    artifact_paths: tuple[str, ...] = ()
-    metadata: dict[str, Any] = field(default_factory=dict)
+from .artifacts import (
+    ArtifactValidationReport,
+    PublishedArtifact,
+    StagedArtifactPublisher,
+    StagedArtifactValidator,
+)
+from .gates import ExecutionConfirmation, ExecutionGate
+from .job_models import JobManifest
+from .keys import FakeKeyInjector, KeyInjectionResult
+from .models import JobPlan, Operation, PackageRequest
+from .runner import ExecutionResult, ProcessSpec, SubprocessRunner
+from .toolchain import (
+    ContentAddressedToolchainStore,
+    MaterializedToolchain,
+    ToolchainSnapshot,
+)
 
 
 @runtime_checkable
 class Toolchain(Protocol):
-    """Prepares and exposes a verified toolchain for a profile."""
+    """Verifies and materializes a read-only content-addressed toolchain."""
 
-    def prepare(self, profile: ProjectProfile) -> Path:
+    def verify(self, snapshot: ToolchainSnapshot) -> None:
+        ...
+
+    def materialize(self, snapshot: ToolchainSnapshot, destination: str | Path) -> MaterializedToolchain:
         ...
 
 
 @runtime_checkable
 class KeyInjector(Protocol):
-    """Injects controlled key references without logging or exposing contents."""
+    """Injects job-private key references without logging or manifesting contents."""
 
-    def inject(self, plan: JobPlan) -> dict[str, str]:
+    def inject(self, plan: JobPlan, overlay_root: str | Path) -> KeyInjectionResult:
+        ...
+
+    def cleanup(self, overlay_root: str | Path) -> None:
         ...
 
 
 @runtime_checkable
 class Runner(Protocol):
-    """Executes one JobPlan with argv and shell=False."""
+    """Executes one validated ProcessSpec."""
 
-    def run(self, plan: JobPlan) -> ExecutionResult:
+    def run(self, spec: ProcessSpec) -> ExecutionResult:
+        ...
+
+
+@runtime_checkable
+class ArtifactValidator(Protocol):
+    """Validates one staged artifact before publication."""
+
+    def validate(
+        self,
+        staged_path: str | Path,
+        operation: Operation,
+        *,
+        raise_on_invalid: bool = True,
+    ) -> ArtifactValidationReport:
+        ...
+
+
+@runtime_checkable
+class ArtifactPublisher(Protocol):
+    """Atomically publishes a verified staged artifact."""
+
+    def publish(
+        self,
+        staged_path: str | Path,
+        final_path: str | Path,
+        *,
+        expected_sha256: str | None = None,
+        allow_replace: bool = False,
+    ) -> PublishedArtifact:
         ...
 
 
 @runtime_checkable
 class JobEngine(Protocol):
-    """Coordinates runner, key injection and artifact checks after the gate passes."""
+    """Coordinates gate, preflight, preparation, runner and verification."""
 
     def execute(
         self,
-        plan: JobPlan,
-        runner: Runner,
-        key_injector: KeyInjector | None = None,
-    ) -> ExecutionResult:
+        request: PackageRequest,
+        snapshot: ToolchainSnapshot,
+        *,
+        confirmation: ExecutionConfirmation | None = None,
+        timeout_seconds: float | None = None,
+        cancel_event: object | None = None,
+        job_id: str | None = None,
+        probe: object | None = None,
+    ) -> JobManifest:
         ...
 
 
-@runtime_checkable
-class ArtifactVerifier(Protocol):
-    """Verifies produced artifacts and returns structured check results."""
-
-    def verify(self, plan: JobPlan, result: ExecutionResult) -> Sequence[CheckResult]:
-        ...
+__all__ = [
+    "ArtifactPublisher",
+    "ArtifactValidationReport",
+    "ArtifactValidator",
+    "ContentAddressedToolchainStore",
+    "ExecutionConfirmation",
+    "ExecutionGate",
+    "ExecutionResult",
+    "FakeKeyInjector",
+    "JobEngine",
+    "KeyInjectionResult",
+    "KeyInjector",
+    "ProcessSpec",
+    "PublishedArtifact",
+    "Runner",
+    "StagedArtifactPublisher",
+    "StagedArtifactValidator",
+    "SubprocessRunner",
+    "Toolchain",
+    "ToolchainSnapshot",
+]
