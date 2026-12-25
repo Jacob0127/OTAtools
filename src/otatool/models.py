@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -70,9 +71,10 @@ class ToolchainProfile:
     key_prefix: str
     outputs: dict[Operation, str]
     write_dirs: tuple[str, ...]
+    source_kind: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        result: dict[str, Any] = {
             "toolchain_version": self.toolchain_version,
             "tools_dir": self.tools_dir,
             "executable": self.executable.to_dict(),
@@ -81,6 +83,9 @@ class ToolchainProfile:
             "outputs": {op.value: self.outputs[op] for op in Operation if op in self.outputs},
             "write_dirs": list(self.write_dirs),
         }
+        if self.source_kind is not None:
+            result["source_kind"] = self.source_kind
+        return result
 
 
 @dataclass(frozen=True)
@@ -94,14 +99,19 @@ class ProjectProfile:
     sys_dir: str
     out_dir: str
     lunch: str
-    tools_archive: str
+    tools_archive: str | None
     tools_sha256: str | None
     key_dir: str
-    jobs: int
+    jobs: int | None
     supported_operations: tuple[Operation, ...]
     verified: bool
     min_free_bytes: int
     toolchain: ToolchainProfile
+    blocked_operations: dict[Operation, tuple[str, ...]] = field(default_factory=dict)
+    signing_certificate_fingerprint: str | None = None
+    runtime: dict[str, Any] = field(default_factory=dict)
+    evidence: dict[str, Any] = field(default_factory=dict)
+    project_facts: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         result: dict[str, Any] = {
@@ -114,7 +124,6 @@ class ProjectProfile:
             "sys_dir": self.sys_dir,
             "out_dir": self.out_dir,
             "lunch": self.lunch,
-            "tools_archive": self.tools_archive,
             "key_dir": self.key_dir,
             "jobs": self.jobs,
             "supported_operations": [op.value for op in self.supported_operations],
@@ -122,8 +131,19 @@ class ProjectProfile:
             "min_free_bytes": self.min_free_bytes,
             "toolchain": self.toolchain.to_dict(),
         }
+        if self.tools_archive is not None:
+            result["tools_archive"] = self.tools_archive
         if self.tools_sha256 is not None:
             result["tools_sha256"] = self.tools_sha256
+        if self.schema_version >= 2:
+            result["blocked_operations"] = {
+                operation.value: list(reasons) for operation, reasons in self.blocked_operations.items()
+            }
+            result["signing_certificate_fingerprint"] = self.signing_certificate_fingerprint
+            result["runtime"] = copy.deepcopy(self.runtime)
+            result["evidence"] = copy.deepcopy(self.evidence)
+            if self.project_facts:
+                result["project_facts"] = copy.deepcopy(self.project_facts)
         return result
 
 
@@ -188,11 +208,11 @@ class JobPlan:
     inputs: tuple[InputFingerprint, ...]
     output_path: str
     write_dirs: tuple[str, ...]
-    tools_archive: str
+    tools_archive: str | None
     tools_archive_sha256: str | None
     tool_path: str
     tool_sha256: str | None
-    jobs: int
+    jobs: int | None
     destructive: bool
     warnings: tuple[str, ...]
 

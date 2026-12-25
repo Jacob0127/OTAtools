@@ -77,13 +77,13 @@ def _envelope(
 def _profile_identity_checks(profile_checks: list[CheckResult], profile: Any) -> None:
     profile_checks.extend(
         [
-            _check("profile.schema", True, "PROFILE_SCHEMA_OK", "profile matches schema version 1 and was normalized"),
-            _check("profile.scope", True, "PROFILE_SCOPE_OK", f"platform={profile.platform}, android_major={profile.android_major}"),
+            _check("profile.schema", True, "PROFILE_SCHEMA_OK", f"profile matches schema version {profile.schema_version} and was normalized"),
+            _check("profile.scope", True, "PROFILE_SCOPE_OK", f"platform={profile.platform}, android_major={profile.android_major}, supported={','.join(op.value for op in profile.supported_operations)}"),
             _check(
                 "profile.verified",
                 profile.verified,
                 "PROFILE_VERIFIED" if profile.verified else "PROFILE_NOT_VERIFIED",
-                "profile is verified" if profile.verified else "profile is not verified; validation and planning remain allowed",
+                "profile is verified for its supported operations" if profile.verified else "profile is not verified; validation and planning remain allowed",
                 required=False,
                 warning=not profile.verified,
             ),
@@ -91,7 +91,11 @@ def _profile_identity_checks(profile_checks: list[CheckResult], profile: Any) ->
     )
 
 
-def _parse_inputs(values: Sequence[str] | None) -> dict[str, str]:
+def _parse_inputs(
+    values: Sequence[str] | None,
+    *,
+    runtime_platform: str | None = None,
+) -> dict[str, str]:
     result: dict[str, str] = {}
     for raw in values or ():
         if "=" not in raw:
@@ -104,7 +108,7 @@ def _parse_inputs(values: Sequence[str] | None) -> dict[str, str]:
         if name in result:
             raise UsageError(f"duplicate --input name {name!r}")
         try:
-            result[name] = normalize_request_input(raw_path)
+            result[name] = normalize_request_input(raw_path, runtime_platform=runtime_platform)
         except (OSError, RuntimeError, ValueError) as exc:
             raise UsageError(f"cannot resolve path for input {name!r}: {exc}") from exc
     return result
@@ -163,7 +167,10 @@ def handle_profile_validate(args: argparse.Namespace) -> dict[str, Any]:
 def _build_request(args: argparse.Namespace) -> PackageRequest:
     profile = load_profile(args.profile)
     operation = Operation(args.operation)
-    inputs = _parse_inputs(args.input)
+    inputs = _parse_inputs(
+        args.input,
+        runtime_platform=profile.runtime.get("platform") if profile.runtime else None,
+    )
     return PackageRequest(profile=profile, operation=operation, inputs=inputs)
 
 
