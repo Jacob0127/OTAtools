@@ -1,0 +1,401 @@
+{
+  "handoff_version": 1,
+  "artifact_kind": "redacted_verified_fact_handoff_not_strict_m1_profile",
+  "profile_id": "a16-kubi-t817",
+  "platform": "sprd",
+  "android_major": 16,
+  "soc": "sharkl5pro",
+  "lunch": "ums512_1h10_Natv_k515-userdebug-gms",
+  "verified": true,
+  "verification_date": "2026-12-25",
+  "verified_scope": [
+    "real full OTA generation, signing, ZIP integrity, metadata and independent signature verification",
+    "real V03 to V04 upgrade delta generation, signing, ZIP integrity, metadata and independent signature verification"
+  ],
+  "unverified_scope": [
+    "device installation or flashing",
+    "downgrade_wipe",
+    "downgrade_keep",
+    "A17 generation, signing or closure",
+    "numeric worker job count and minimum free-space threshold as M1 profile fields",
+    "reuse of the immutable evidence job as a future output directory"
+  ],
+  "profile_facts": {
+    "logical_project": "1_sprd16",
+    "profile_root": "/work/work1/xiaowei/1_sprd16",
+    "target_project": "j53_d3ef_t610_800_1340_kubi_T817",
+    "build_variant": "userdebug",
+    "build_number": "20261201",
+    "source_project_name": "ums512_1h10_Natv",
+    "chip": "ums512",
+    "git_branch": "j53_d3ef_t610_800_1340_kubi_T817",
+    "git_commit": "64e2762bdf38d5ab51984b04421b7b75109dd15f",
+    "product_vendor": "ALLDOCUBE",
+    "product_device": "T817",
+    "product_model": "iPlay80Mini",
+    "android_release": 16,
+    "sdk": 36,
+    "project_build_prop_facts": {
+      "build_type": "userdebug",
+      "build_tags": "release-keys",
+      "display_id": "T817_B16_V04_20261201"
+    },
+    "selected_pac_build_prop_facts": {
+      "android_release": 16,
+      "sdk": 36,
+      "build_type": "user",
+      "build_tags": "release-keys"
+    },
+    "variant_difference_risk": "The configured project is userdebug while the selected real V03 and V04 PAC inputs identify as user. Both are T817 Android 16 sdk 36 with release-keys and the same verified release certificate. Device acceptance must still confirm the build-type difference.",
+    "source_files_from_baseline_evidence": {
+      "jzhk_current_env": {
+        "path": "/work/work1/xiaowei/1_sprd16/jzhk_current_env",
+        "size_bytes": 321,
+        "mode": "664",
+        "sha256": "613b52c9a44778c925034e438e98aee86b17e2fc882d56db7cce535f7511cd73"
+      },
+      "target_mk": {
+        "path": "/work/work1/xiaowei/1_sprd16/jzhk/mk/j53_d3ef_t610_800_1340_kubi_T817.mk",
+        "size_bytes": 1967,
+        "mode": "775",
+        "sha256": "513ca3c7d752fe0b355f9e7c253012688aecce5d79ebcbe50679102eae52bdc8"
+      }
+    }
+  },
+  "source_and_lunch": {
+    "source_project_name": "ums512_1h10_Natv",
+    "source_project_path": "/work/work1/xiaowei/1_sprd16",
+    "split_lunch": "ums512_1h10_Natv_k515-userdebug-gms",
+    "component_lunches_from_existing_split_log": {
+      "system_and_android_others": "ussi_arm64_full-userdebug-gms",
+      "vendor": "usvi_ums512_arm64_full-userdebug",
+      "odm": "ums512_1h10_Natv-userdebug",
+      "bsp_bootloader_secure_kernel": "ums512_1h10_Natv_k515-userdebug-androidt"
+    },
+    "sourced": false,
+    "lunch_executed": false,
+    "provenance": "Existing mk files and existing split-build logs recorded in baseline evidence; this worker did not run source, envsetup or lunch."
+  },
+  "directory_facts": {
+    "project_out_paths_observed_in_existing_logs": [
+      "/work/work1/xiaowei/1_sprd16/SYS/out_system",
+      "/work/work1/xiaowei/1_sprd16/SYS/out_android_others",
+      "/work/work1/xiaowei/1_sprd16/VND/out_vendor",
+      "/work/work1/xiaowei/1_sprd16/VND/out_odm",
+      "/work/work1/xiaowei/1_sprd16/VND/bsp/out",
+      "/work/work1/xiaowei/1_sprd16/VND/out_merge/dist/ums512_1h10_Natv_k515-userdebug-gms"
+    ],
+    "project_out_paths_status": "Observed in existing configuration or logs; not used as the real run working directory and not fully revalidated as M1 source/sys/out directories.",
+    "actual_execution_out_dir": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out",
+    "actual_execution_job_root": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi",
+    "actual_execution_cwd": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/tools/A16_otatools_kubi",
+    "actual_execution_cwd_status": "Read-only job-local copy used for the successful commands, then removed by the authorized prior cleanup; it must not be recreated in place."
+  },
+  "key_input": {
+    "key_dir": "/work/work1/xiaowei/1_sprd16/SYS/vendor/sprd/release/apk_key",
+    "key_prefix": "releasekey",
+    "source_category": "project release key prefix",
+    "pair_check_result": "MATCH during the verified run",
+    "public_certificate_sha256_fingerprint": "C8:BE:8F:C1:C5:E1:50:3F:CD:28:30:6D:21:F7:F1:FF:6E:4A:E4:F2:7B:35:AF:2D:09:8F:B0:CB:E8:70:D0:25",
+    "certificate_subject_summary": "C=CN, ST=GUANGDONG, L=sz, O=blackview, OU=blackview, CN=blackview",
+    "private_key_material_included": false,
+    "private_key_hash_included": false,
+    "note": "Only the directory/prefix required by M1 and the public certificate fingerprint are retained. No private key bytes, passphrase, private-key hash or full environment is present."
+  },
+  "toolchain": {
+    "source_kind": "existing expanded prebuilt OTAtools directory",
+    "source_root": "/work/work1/xiaowei/OTAtools/A16_otatools_kubi",
+    "tools_archive": null,
+    "tools_archive_status": "unverified; no A16 regular otatools archive was used in the verified run",
+    "archive_note": "The baseline evidence found no otatools.zip inside the two limited expanded OTAtools directories. A17's split_build_otatools.zip is an A17/project artifact and is not substituted for an A16 archive.",
+    "retained_origin_check_2026-12-25": "Read-only stat/access check confirmed the expanded source root and the principal tools remain readable and executable.",
+    "executed_read_only_copy": {
+      "path": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/tools/A16_otatools_kubi",
+      "status": "removed by prior cleanup; job residue is evidence-only",
+      "tool_hashes_matched_originals_before_cleanup": true,
+      "chmod": "copy made read-only before execution"
+    },
+    "principal_executable": {
+      "basename": "ota_from_pac_files",
+      "relative_path": "build/make/tools/releasetools/ota_from_pac_files",
+      "path_template": "{tools_dir}/build/make/tools/releasetools/ota_from_pac_files",
+      "size_bytes": 8568,
+      "mode": "755",
+      "file_type": "executable Bourne-Again shell script",
+      "sha256": "93186d06feef919217263f3b2a6240ad3585899953cf5d23e8f00d385323789e"
+    },
+    "supporting_tools": [
+      {
+        "basename": "target_files_from_pac",
+        "relative_path": "build/make/tools/releasetools/target_files_from_pac",
+        "size_bytes": 56458,
+        "mode": "755",
+        "file_type": "executable Python script; ran with system python3 3.6.9",
+        "sha256": "1f8c0e77238796392e2f4cb75e56a186c5186773d29f3148d97556fd6ae17dbf"
+      },
+      {
+        "basename": "ota_from_target_files",
+        "relative_path": "out/host/linux-x86/bin/ota_from_target_files",
+        "size_bytes": 21660672,
+        "mode": "755",
+        "file_type": "ELF 64-bit x86-64 dynamically linked executable; ldd showed no missing library",
+        "sha256": "904f59e79b90e0c5ad7dd8a513afde8f52374c6a16caf13fbed9e83608688769"
+      },
+      {
+        "basename": "add_img_to_target_files",
+        "relative_path": "out/host/linux-x86/bin/add_img_to_target_files",
+        "size_bytes": 21689474,
+        "mode": "755",
+        "file_type": "ELF 64-bit x86-64 executable; ldd showed no missing library",
+        "sha256": "c0d6031c4d32849ed2350d39ca6db750847cedc225d9bf71ed000f2dd4d812a8"
+      },
+      {
+        "basename": "avbtool",
+        "relative_path": "out/host/linux-x86/bin/avbtool",
+        "size_bytes": 19264191,
+        "mode": "755",
+        "file_type": "ELF 64-bit x86-64 executable; ldd showed no missing library",
+        "sha256": "f6815ec55c258720286aed36b436eda4e78973c27bc6bd36b4d9be1caa4d6973"
+      }
+    ],
+    "independent_verification_binary": {
+      "basename": "check_ota_package_signature",
+      "source_category": "extracted from existing A17 project artifact split_build_otatools.zip into the job, then removed",
+      "source_archive": "/work/work1/xiaowei/4_sprd17/VND/out_merge/android_others_artifacts/ussi_arm64_full_64only-unisoc_release-userdebug-gms/split_build_otatools.zip",
+      "size_bytes": 24719502,
+      "sha256": "91a3b81abfe2702d9a938613d833fdbb7caadcaf4b3b0c039653e1d391b8d893",
+      "status_in_job": "removed by prior cleanup; it verified the A16 outputs but is not substituted as an A16 generation tool"
+    },
+    "job_isolation_parameters": {
+      "path_view_only_job_copy_read_only": true,
+      "mktemp_wrapper_relative_path": "bin/mktemp",
+      "mktemp_wrapper_size_bytes": 187,
+      "mktemp_wrapper_sha256": "2dfeb4e16bdf2ba0575bd43b5c9723ac0879e0e4c90adc5bdc3f92df21386e37",
+      "mktemp_redirects_only_the_tool_hardcoded_tmp_template_to_job_tmp": true,
+      "TMPDIR_TEMP_TMP_HOME_XDG_CACHE_HOME": "all pointed inside the job during the prior run",
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "wrapper_status": "removed by prior cleanup; parameters retained for a future authorized fresh-job design"
+    }
+  },
+  "inputs": [
+    {
+      "role": "base_pac",
+      "version": "V03",
+      "path_category": "A16_kubi pre-existing PAC under OTAtools/A16_otatools_kubi/T817",
+      "path": "/work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V03_20261117.pac",
+      "mode": "744",
+      "size_bytes": 5062450568,
+      "mtime": "2026-11-17 22:06:10 +0800",
+      "sha256": "1cbb322be556c7807789bcd85ec5c1b9b43cf2e7bb049df8dce0d5da29142101",
+      "display_id": "T817_B16_V03_20261117",
+      "android_release": 16,
+      "sdk": 36,
+      "build_type": "user",
+      "embedded_build_prop_sha256": "45ffbe2a1aa0e6124af40dd1607f78372d30d52327d768e12e3a27fecee20232",
+      "read_only_source": true
+    },
+    {
+      "role": "target_pac",
+      "version": "V04",
+      "path_category": "A16_kubi pre-existing PAC under OTAtools/A16_otatools_kubi/T817",
+      "path": "/work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V04_20261201.pac",
+      "mode": "764",
+      "size_bytes": 5062663560,
+      "mtime": "2026-12-01 16:10:21 +0800",
+      "sha256": "fe4fb6a05597f7d8f9b36081dd5b0feae907de63af90aae139584219a052d97f",
+      "display_id": "T817_B16_V04_20261201",
+      "android_release": 16,
+      "sdk": 36,
+      "build_type": "user",
+      "embedded_build_prop_sha256": "6ef643bd633250d6768f1d940ddb3de6ef396156471fcb1ba8c3ad93bfd98aa4",
+      "read_only_source": true
+    },
+    {
+      "role": "existing_reference_diff_for_hash_comparison_only",
+      "path_category": "A16_kubi pre-existing OTA reference under OTAtools/A16_otatools_kubi/T817",
+      "path": "/work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/update_T817_V03toV04.zip",
+      "size_bytes": 94481344,
+      "sha256": "6844570a38909f1014861a3a2a6148eb660cd1f394ea276e2dcc385b9bf00505",
+      "read_only_source": true,
+      "note": "Only its SHA-256 was compared with the newly generated diff. Reference ota_tool code was not run or copied."
+    }
+  ],
+  "operations": {
+    "full": {
+      "status": "verified",
+      "rc": 0,
+      "elapsed_seconds": 301.90,
+      "started_local": "2026-12-25 18:33:30 +0800",
+      "finished_local": "2026-12-25 18:38:32 +0800",
+      "argv_without_key_material": [
+        "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/tools/A16_otatools_kubi/build/make/tools/releasetools/ota_from_pac_files",
+        "-p", "sharkl5pro",
+        "-k", "<key_dir>/<key_prefix>",
+        "-t", "/work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V04_20261201.pac",
+        "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out/full_T817_V04_20261201.zip"
+      ],
+      "downgrade_flags_present": false,
+      "attempts": [
+        {"attempt": 1, "rc": 1, "elapsed_seconds": 0.22, "result": "failed before output because cwd was not the OTAtools root; retained in logs/full.log and full.time"},
+        {"attempt": 2, "rc": 1, "elapsed_seconds": 581.13, "result": "real V04 extraction ran, but -o was misinterpreted as keep-data downgrade switch; no output; retained in logs/full2.log and full2.time"},
+        {"attempt": 3, "rc": 0, "elapsed_seconds": 301.90, "result": "successful full OTA and signature; logs/full3.log, full3.argv.txt and full3.time"}
+      ],
+      "internal_steps_verified_in_logs": [
+        "target_files_from_pac extracted the real V04 PAC into the job",
+        "ota_from_target_files generated and signed the A/B payload",
+        "signapk signed the whole package"
+      ],
+      "output_id": "full"
+    },
+    "upgrade_delta": {
+      "status": "verified",
+      "rc": 0,
+      "elapsed_seconds": 235.72,
+      "started_local": "2026-12-25 18:44:03 +0800",
+      "finished_local": "2026-12-25 18:47:59 +0800",
+      "argv_without_key_material": [
+        "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/tools/A16_otatools_kubi/build/make/tools/releasetools/ota_from_pac_files",
+        "-p", "sharkl5pro",
+        "-k", "<key_dir>/<key_prefix>",
+        "-b", "/work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V03_20261117.pac",
+        "-t", "/work/work1/xiaowei/OTAtools/A16_otatools_kubi/T817/T817_B16_V04_20261201.pac",
+        "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out/diff_T817_V03toV04.zip"
+      ],
+      "downgrade_flags_present": false,
+      "log_records": ["logs/diff.argv.txt", "logs/diff.log", "logs/diff.time"],
+      "internal_steps_verified_in_logs": [
+        "both real PAC inputs were extracted into old and new target-file directories",
+        "ota_from_target_files and delta_generator generated and signed the A/B delta payload",
+        "signapk signed the whole package"
+      ],
+      "output_id": "upgrade_delta"
+    },
+    "downgrade_wipe": {"status": "unverified", "executed": false},
+    "downgrade_keep": {"status": "unverified", "executed": false},
+    "device_flash_or_install": {"status": "unverified", "executed": false}
+  },
+  "outputs": {
+    "full": {
+      "operation": "full",
+      "path": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out/full_T817_V04_20261201.zip",
+      "mode": "600",
+      "size_bytes": 3297044736,
+      "mtime": "2026-12-25 18:38:29 +0800",
+      "sha256": "6f31010a9fb104a12d841600bcce5ee3e0693b79e21a0d2c9de8a29fbb208732",
+      "sha256_recomputed_during_retention_check": true,
+      "zip_test_record": "No errors detected; rc 0",
+      "zip_entry_count": 6,
+      "ota_type": "AB",
+      "pre_device": "T817",
+      "post_sdk_level": 36,
+      "post_build": "ALLDOCUBE/iPlay80Mini/T817:16/BP2A.250605.031.A3/20261201:user/release-keys",
+      "post_build_incremental": "20261201",
+      "post_security_patch_level": "2026-11-05",
+      "payload_properties": {"FILE_SIZE": 3297038426, "METADATA_SIZE": 140076, "contains_FILE_HASH_and_METADATA_HASH": true},
+      "signature_verification": {
+        "rc": 0,
+        "whole_package_signature": "VERIFIED",
+        "payload_signatures": "VERIFIED",
+        "signed_data_sha256_digest": "788844b6392c608fa33064698696f972a2365889b07f3a9732e44b81e41c3650",
+        "otacert_sha256_fingerprint": "C8:BE:8F:C1:C5:E1:50:3F:CD:28:30:6D:21:F7:F1:FF:6E:4A:E4:F2:7B:35:AF:2D:09:8F:B0:CB:E8:70:D0:25",
+        "log": "logs/full_verify.log",
+        "time_log": "logs/full_verify.time"
+      }
+    },
+    "upgrade_delta": {
+      "operation": "upgrade_delta",
+      "path": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out/diff_T817_V03toV04.zip",
+      "mode": "600",
+      "size_bytes": 94481344,
+      "mtime": "2026-12-25 18:47:56 +0800",
+      "sha256": "6844570a38909f1014861a3a2a6148eb660cd1f394ea276e2dcc385b9bf00505",
+      "sha256_recomputed_during_retention_check": true,
+      "sha256_matches_existing_reference_diff": true,
+      "zip_test_record": "No errors detected; rc 0",
+      "zip_entry_count": 6,
+      "ota_type": "AB",
+      "pre_device": "T817",
+      "post_sdk_level": 36,
+      "pre_build": "ALLDOCUBE/iPlay80Mini/T817:16/BP2A.250605.031.A3/20261117:user/release-keys",
+      "pre_build_incremental": "20261117",
+      "post_build": "ALLDOCUBE/iPlay80Mini/T817:16/BP2A.250605.031.A3/20261201:user/release-keys",
+      "post_build_incremental": "20261201",
+      "post_security_patch_level": "2026-11-05",
+      "payload_properties": {"FILE_SIZE": 94474105, "METADATA_SIZE": 6355332, "contains_FILE_HASH_and_METADATA_HASH": true},
+      "signature_verification": {
+        "rc": 0,
+        "whole_package_signature": "VERIFIED",
+        "payload_signatures": "VERIFIED",
+        "signed_data_sha256_digest": "b5eec6c16612009625197a7023fbec7a76ec507f9fc6f5b6b4d16a062b039519",
+        "otacert_sha256_fingerprint": "C8:BE:8F:C1:C5:E1:50:3F:CD:28:30:6D:21:F7:F1:FF:6E:4A:E4:F2:7B:35:AF:2D:09:8F:B0:CB:E8:70:D0:25",
+        "log": "logs/diff_verify.log",
+        "time_log": "logs/diff_verify.time"
+      }
+    }
+  },
+  "retained_manifest": {
+    "path": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/manifests/m0-real-result.json",
+    "mode": "600",
+    "size_bytes": 2288,
+    "sha256": "6572b70ab06b1767ae209f7a5caaf4e135d2e23d1147429ca3533de034c10218",
+    "json_valid_in_baseline_evidence": true,
+    "status": "retained and hash rechecked twice during this handoff"
+  },
+  "m1_contract_review": {
+    "reviewed_ref": "origin/work/ota-m1-cli",
+    "reviewed_commit": "1631295ce924dfb5b27209daa5c51f2f2ba4f5a6",
+    "review_mode": "fetched as a temporary Git object and inspected with git show; no M1 branch or file change was made",
+    "schema_path_in_m1": "schemas/profile.schema.v1.json",
+    "contract_sources_in_m1": ["README.md", "schemas/profile.schema.v1.json", "src/otatool/profile.py", "src/otatool/preflight.py", "src/otatool/planner.py", "src/otatool/cli.py"],
+    "strict_profile_loadable": false,
+    "mapping_status": "verified facts are supplied with M1-aligned names, but strict M1 v1 profile validation cannot be satisfied truthfully for a reusable A16 profile yet",
+    "blocking_mapping_gaps": [
+      "M1 requires a regular tools_archive path and verifies it as a readable file; the actual A16 run used an expanded prebuilt directory, and no verified A16 archive path exists in this handoff.",
+      "M1 requires toolchain.cwd to be inside out_dir and supports only the {out_dir} placeholder; the verified success cwd was a job-local read-only copy sibling to out/, and that copy was intentionally removed during prior cleanup.",
+      "M1 requires concrete source_project and sys_dir paths and an integer jobs value. The verified facts contain the logical source name and a project root, but not a verified M1 sys_dir or numeric jobs setting.",
+      "Using the retained evidence job as out_dir would expose immutable evidence to overwrite; it is not a safe reusable M1 output directory.",
+      "M1 executes and preflights local filesystem paths in its own Python process; the verified paths are POSIX paths on the confirmed 226 host and require a matching execution context.",
+      "Setting verified=true on a schema-valid placeholder M1 profile would falsely verify those placeholders, so this handoff keeps the real A16 verification scope explicit and marks the strict M1 mapping as incomplete."
+    ],
+    "field_mapping": {
+      "schema_version": 1,
+      "profile_id": "a16-kubi-t817",
+      "platform": "sprd",
+      "android_major": 16,
+      "soc": "sharkl5pro",
+      "source_project": {"absolute_project_root": "/work/work1/xiaowei/1_sprd16", "logical_source": "ums512_1h10_Natv", "status": "project root and configuration observed; M1 source-project semantic mapping remains unverified"},
+      "sys_dir": {"value": null, "status": "unverified as an M1 field"},
+      "out_dir": {"value": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out", "status": "verified evidence output directory only; immutable and not a future write target"},
+      "lunch": {"value": "ums512_1h10_Natv_k515-userdebug-gms", "sourced": false, "status": "existing config/log fact; not executed"},
+      "tools_archive": {"value": null, "status": "unverified; expanded source directory only"},
+      "key_dir": "/work/work1/xiaowei/1_sprd16/SYS/vendor/sprd/release/apk_key",
+      "jobs": {"value": null, "status": "unverified"},
+      "supported_operations": ["full", "upgrade_delta"],
+      "verified": true,
+      "min_free_bytes": {"value": null, "status": "unverified"},
+      "toolchain": {
+        "toolchain_version": 1,
+        "tools_dir": "/work/work1/xiaowei/OTAtools/A16_otatools_kubi",
+        "executable": {"path": "{tools_dir}/build/make/tools/releasetools/ota_from_pac_files", "sha256": "93186d06feef919217263f3b2a6240ad3585899953cf5d23e8f00d385323789e"},
+        "cwd": {"actual_value": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/tools/A16_otatools_kubi", "status": "removed after verified run; outside M1 v1 permitted template and cannot be reused"},
+        "key_prefix": "releasekey",
+        "outputs": {
+          "full": "{out_dir}/full_T817_V04_20261201.zip",
+          "upgrade_delta": "{out_dir}/diff_T817_V03toV04.zip"
+        },
+        "write_dirs": ["{out_dir}"]
+      }
+    },
+    "fixed_argv_check": {
+      "full_matches_verified_public_cli_shape": true,
+      "upgrade_delta_matches_verified_public_cli_shape": true,
+      "note": "For full and upgrade_delta, M1's fixed -p/-k/-t and -b/-t positional shapes match the real ota_from_pac_files invocation when that wrapper is the configured executable. The runner/isolation and profile mapping gaps remain."
+    },
+    "fill_guidance": [
+      "Consume the verified scalar facts and tool hashes from this handoff; do not pass this envelope directly to M1 load_profile, because the M1 v1 loader is strict and rejects unknown fields.",
+      "Keep supported_operations limited to full and upgrade_delta until downgrade operations receive a real authorized run.",
+      "Implement the A16 reusable M2 runner with a fresh authorized job, a read-only job-local tools copy and the job-local mktemp wrapper, or add a versioned toolchain contract that represents these facts explicitly.",
+      "Keep A17 as a separate profile verified=false/unverified until a real authorized A17 closure is recorded; this JSON contains no A17 verified facts."
+    ]
+  }
+}
