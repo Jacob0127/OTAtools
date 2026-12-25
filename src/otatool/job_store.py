@@ -102,7 +102,15 @@ def atomic_write_json(path: str | os.PathLike[str], data: Any, *, mode: int = 0o
 
 
 def force_rmtree(path: str | os.PathLike[str]) -> None:
-    """Remove a file or tree while restoring write permissions on read-only files."""
+    """Remove one caller-owned file or tree without touching its parent.
+
+    Job-private toolchain trees can contain 0444/0555 files and 0555
+    directories.  Restore write and search permission on each owned directory
+    before removing its children; on POSIX, unlinking a file or removing a
+    child directory requires a writable parent directory.  This function must
+    only be called for caller-owned cleanup targets: it deliberately never
+    changes the permissions of a parent, shared cache, or source tree.
+    """
 
     target = Path(path)
     if not os.path.lexists(str(target)):
@@ -112,8 +120,26 @@ def force_rmtree(path: str | os.PathLike[str]) -> None:
             os.chmod(str(target), stat_module.S_IWRITE | stat_module.S_IREAD)
         target.unlink()
         return
-    for root, directories, files in os.walk(str(target), topdown=False, followlinks=False):
+    # The top-level directory is owned by the caller.  Make it traversable for
+    # removal before walking bottom-up, while leaving its parent unchanged.
+    os.chmod(str(target), 0o700)
+
+    def raise_walk_error(error: OSError) -> None:
+        raise error
+
+    for root, directories, files in os.walk(
+        str(target),
+        topdown=False,
+        followlinks=False,
+        onerror=raise_walk_error,
+    ):
         root_path = Path(root)
+        # In bottom-up traversal this is the directory whose files and
+        # immediate subdirectories are removed next.  Restore u+rwx first so
+        # POSIX unlink/rmdir succeeds even when materialize set the directory
+        # to 0555.  Only directories inside the caller-owned target are
+        # chmodded.
+        os.chmod(str(root_path), 0o700)
         for name in files:
             entry = root_path / name
             if entry.is_symlink():
@@ -128,7 +154,6 @@ def force_rmtree(path: str | os.PathLike[str]) -> None:
             else:
                 os.chmod(str(entry), 0o700)
                 entry.rmdir()
-    os.chmod(str(target), 0o700)
     target.rmdir()
 
 

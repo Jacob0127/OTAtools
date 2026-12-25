@@ -1,8 +1,8 @@
-# OTAtool M3 226 真实端到端验收 runbook（v5 正式入口，待执行）
+# OTAtool M3 226 真实端到端验收 runbook（v6 正式入口，待执行）
 
-状态：计划，不是实测。负责人已批准并部署 standalone Python 3.11.18；本文件仍不表示已在 226 执行真实 M3 E2E，也不授权本执行者访问 226、读取真实 key 或刷机。真实执行由架构师分配新的 m3-e2e-<run-id> job_root/out_dir 后另行指派 lead 在 226 执行；实际 runtime 路径与哈希以部署 manifest/执行时复核为准。
+状态：计划，不是实测。负责人已批准并部署 standalone Python 3.11.18；本文件仍不表示 v6 已在 226 执行真实 M3 E2E，也不授权本执行者访问 226、读取真实 key 或刷机。v5 在旧 m3-e2e-20261225-01 的 Linux 全套单测 fail-closed，未进入真实 package run；旧证据保持只读，不复用、不覆盖。v6 修复只读 owned toolchain 清理顺序与 symlink/特殊文件错误码后，真实执行由架构师分配全新的 m3-e2e-<run-id> job_root/out_dir 并另行指派 lead 在 226 执行；先跑全套单测且 Linux 无失败，再顺序执行四类真实 package run。实际 runtime 路径与哈希以部署 manifest/执行时复核为准。
 
-正式产品入口是 otatool package run（RealPackageExecutor），本 runbook 不再使用 job-local 244 行辅助脚本。v4 基于 v3 79e863e 增加正式入口、真实 adapter 接线、产品验证报告持久化与 provenance；v5 基于 v4 8865e4e 消费 work/ota-m0-real-chain@7b861f7 Item58 erratum，纠正 A16/A17 的 X.509 SHA-256、DER SHA-1、SPKI SHA-256 与 verifier signed-data digest 口径。旧 work/ota-m3-runbook@0aa56a9 仅保留为历史验收辅助，不是产品入口。不复制参考 ota_tool。
+正式产品入口是 otatool package run（RealPackageExecutor），本 runbook 不再使用 job-local 244 行辅助脚本。v4 基于 v3 79e863e 增加正式入口、真实 adapter 接线、产品验证报告持久化与 provenance；v5 基于 v4 8865e4e 消费 work/ota-m0-real-chain@7b861f7 Item58 erratum，纠正 A16/A17 的 X.509 SHA-256、DER SHA-1、SPKI SHA-256 与 verifier signed-data digest 口径；v6 基于 v5 f09c09e 修复 POSIX 只读 job-private 清理并统一 SYMLINK_FORBIDDEN / SPECIAL_FILE_FORBIDDEN。旧 work/ota-m3-runbook@0aa56a9 仅保留为历史验收辅助，不是产品入口。不复制参考 ota_tool。
 
 ## 1. 已就绪 runtime 与执行标识
 
@@ -15,7 +15,7 @@
     RUN_ID=m3-e2e-<owner-assigned-run-id>
     AUTHORIZED_ROOT=/work/work1/xiaowei
     RUN_ROOT="$AUTHORIZED_ROOT/ota_jobs/$RUN_ID"
-    ARCHIVE_NAME=otatool-v5-src.tar.gz
+    ARCHIVE_NAME=otatool-v6-src.tar.gz
     ARCHIVE_REMOTE="$RUN_ROOT/src/$ARCHIVE_NAME"
     SRC_ROOT="$RUN_ROOT/src/tree"
     A17_PROFILE="$SRC_ROOT/examples/profile.a17-t1057-real.json"
@@ -28,13 +28,13 @@
 
 ## 2. 本地 Windows 制作纯源码投送包
 
-在制作包的 Windows v5 工作树执行 PowerShell。输出仅放 TEMP，不回写 Git 工作树：
+在制作包的 Windows v6 工作树执行 PowerShell。输出仅放 TEMP，不回写 Git 工作树：
 
-    $Repo = 'C:\Users\admin38\orca\workspaces\OTAtools\ota-integration-v5'
+    $Repo = 'C:\Users\admin38\orca\workspaces\OTAtools\ota-integration-v6'
     if (-not (Test-Path "$Repo\src\otatool\real_execution.py")) {
-      throw 'Repo path is not the expected v5 worktree'
+      throw 'Repo path is not the expected v6 worktree'
     }
-    $Out = Join-Path $env:TEMP 'otatool-v5-src.tar.gz'
+    $Out = Join-Path $env:TEMP 'otatool-v6-src.tar.gz'
     if (Test-Path $Out) { Remove-Item -LiteralPath $Out }
     tar.exe -czf $Out -C $Repo --exclude=.git --exclude=__pycache__ --exclude='*.pyc' --exclude='*.pyo' --exclude='.pytest_cache' --exclude='.venv' --exclude='*.tar.gz' --exclude='*.zip' --exclude='*.pac' --exclude='*.apk' --exclude='*.jar' --exclude='*.so' --exclude='*.dll' --exclude='*.exe' --exclude='*.pk8' --exclude='*.pem' --exclude='*.jks' --exclude='*.keystore' --exclude='*.p12' README.md src schemas examples docs tests
     if ($LASTEXITCODE -ne 0) { throw 'tar packaging failed' }
@@ -241,4 +241,4 @@ M0 build+verify 合计约1,076.4s（17.94min）；加 preflight 对 5.9/11.8GB P
 
 lead 只回传脱敏摘要：run-id、源码 tar SHA/bytes、runtime path/version/entity+manifest SHA、四份 package-run JSON 与 summary hash、manifest 关键字段、输出实际大小/SHA、validation report SHA/markers/signed-data digest、cleanup/KEY_REMAINING=0、before/after inventory cmp、耗时/磁盘；不得回传私钥、口令、确认原 token 或 verifier stdout/stderr 原文。设备刷机/安装与设备端 wipe/keep、A16 降级、source/lunch/make、reference diff 字节等同、AVB 设备信任链不自动开放。
 
-本 runbook 是待执行计划；本轮 v5 开发/测试未访问 226、未运行真实签包，正式 E2E 等待架构师新 job_root/output_dir 与 lead 派工。
+本 runbook 是待执行计划；本轮 v6 开发/测试未访问 226、未运行真实签包，正式 E2E 等待架构师新 job_root/output_dir 与 lead 派工。首轮新 Linux 全套单测必须为 rc0、无失败错误且 POSIX symlink/FIFO 与只读清理回归实际通过；任何清理失败仍保留 manifest/evidence 并以 cleanup=failed/FAILED/14 fail-closed。

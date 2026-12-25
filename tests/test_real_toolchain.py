@@ -221,13 +221,53 @@ class RealToolchainImporterTests(unittest.TestCase):
 
     def test_symlink_inside_toolchain_is_rejected_when_host_allows_symlink(self) -> None:
         link = self.synthetic["root"] / "out" / "host" / "escape-link"
-        try:
-            os.symlink(self.synthetic["paths"]["Guide.txt"], link)
-        except OSError as exc:
-            self.skipTest(f"symlink creation unavailable on this host: {exc}")
+        if os.name != "posix":
+            self.skipTest("POSIX symlink semantics are required")
+        os.symlink(self.synthetic["paths"]["Guide.txt"], link)
         with self.assertRaises(ToolchainImportError) as context:
             self.scan()
         self.assertEqual(context.exception.details["reason"], "SYMLINK_FORBIDDEN")
+        self.assertEqual(context.exception.details["path"], "out/host/escape-link")
+
+    def test_special_file_inside_toolchain_is_rejected_with_precise_code(self) -> None:
+        special = self.synthetic["root"] / "out" / "host" / "special.fifo"
+        if os.name != "posix":
+            self.skipTest("POSIX special-file semantics are required")
+        os.mkfifo(special)
+        with self.assertRaises(ToolchainImportError) as context:
+            self.scan()
+        self.assertEqual(context.exception.details["reason"], "SPECIAL_FILE_FORBIDDEN")
+        self.assertEqual(context.exception.details["path"], "out/host/special.fifo")
+
+    def test_symlink_source_root_is_rejected_with_exact_code(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX symlink semantics are required")
+        link = self.root / "prebuilt-source-link"
+        os.symlink(self.synthetic["root"], link)
+        importer = RealToolchainImporter(self.store, policy=self.policy())
+        with self.assertRaises(ToolchainImportError) as context:
+            importer.scan_prebuilt_directory(
+                link,
+                toolchain_id="a16-synthetic",
+                toolchain_version=2,
+                executable_path=self.synthetic["principal"],
+            )
+        self.assertEqual(context.exception.details["reason"], "SYMLINK_FORBIDDEN")
+        self.assertEqual(context.exception.details["path"], "source_root")
+
+    def test_non_directory_source_root_is_rejected_with_precise_code(self) -> None:
+        not_directory = self.root / "not-a-toolchain"
+        not_directory.write_bytes(b"synthetic regular file")
+        importer = RealToolchainImporter(self.store, policy=self.policy())
+        with self.assertRaises(ToolchainImportError) as context:
+            importer.scan_prebuilt_directory(
+                not_directory,
+                toolchain_id="a16-synthetic",
+                toolchain_version=2,
+                executable_path=self.synthetic["principal"],
+            )
+        self.assertEqual(context.exception.details["reason"], "SPECIAL_FILE_FORBIDDEN")
+        self.assertEqual(context.exception.details["path"], "source_root")
 
     def test_a16_default_required_hashes_match_m0_handoff(self) -> None:
         self.assertEqual(len(A16_KUBI_REQUIRED_EXECUTABLES), 5)

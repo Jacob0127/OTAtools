@@ -1,6 +1,6 @@
-# OTAtool M3 真实 runtime 验收清单（v5，待 226 授权执行）
+# OTAtool M3 真实 runtime 验收清单（v6，待 226 授权执行）
 
-状态：本清单尚未在 226 执行。负责人已批准并部署 standalone Python 3.11.18 到 /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3（实体 python3.11 40,999,585 bytes、SHA-256 2d40b6bb...d46c；libpython SHA-256 7350535c...0b83；ldd 无缺失、GLIBC 最高 2.17；标准库 imports 通过；runtime manifest 0600、SHA-256 e04d4e...34bd；runtime 约144 MB；证据 commit 492ddf1），Python 3.11+ 不再属于未就绪环境 blocker。真实 M3 E2E 仍待架构师分配新的 job_root/output_dir 并指派 lead 在 226 执行。v4/v5 本地验证只使用合成小型工具树、合成公开证书、合成 ELF verifier 与 ZIP、假 OpenSSL/签名 command runner、假子进程与合成 AB OTA 包；未提交真实 key、PAC、大型二进制或真实签包。v5 依据 M0 c884a7d 四类产物证据与 work/ota-m0-real-chain@7b861f7 Item58 erratum 纠正 A16/A17 证书摘要与 verifier digest 口径；不在本地冒充重新生成真实签包。
+状态：本清单尚未由 v6 在 226 重跑。负责人已批准并部署 standalone Python 3.11.18 到 /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3（实体 python3.11 40,999,585 bytes、SHA-256 2d40b6bb...d46c；libpython SHA-256 7350535c...0b83；ldd 无缺失、GLIBC 最高 2.17；标准库 imports 通过；runtime manifest 0600、SHA-256 e04d4e...34bd；runtime 约144 MB；证据 commit 492ddf1），Python 3.11+ 不再属于未就绪环境 blocker。v5 在 226 m3-e2e-20261225-01 运行 Linux 全套单测时 fail-closed（rc1，未启动任何真实 package run，无产物），暴露 job-private 0444/0555 工具树清理顺序缺陷与 symlink 错误码不一致。v6 已在本地修复这两项并新增回归；真实执行仍待架构师分配全新 M3_ROOT/job_root/output_dir（不得复用旧 -01）并指派 lead 在 226 先重跑 Linux 全套单测、通过后再进入真实运行。v4/v5/v6 本地验证只使用合成小型工具树、合成公开证书、合成 ELF verifier 与 ZIP、假 OpenSSL/签名 command runner、假子进程与合成 AB OTA 包；未提交真实 key、PAC、大型二进制或真实签包。v5 依据 M0 c884a7d 四类产物证据与 work/ota-m0-real-chain@7b861f7 Item58 erratum 纠正 A16/A17 证书摘要与 verifier digest 口径；v6 不改变真实证据范围，不在本地冒充重新生成真实签包。
 
 ## 进入 226 前的硬门禁
 
@@ -33,8 +33,9 @@
 
 - A16 policy 包含 build/device/out/Guide.txt；A17 include build/device/out/out_system/Guide.txt；均排除旧 T817/T1057 release 与 key-like 后缀。A17 使用 profile 主入口与 supporting tools SHA；A16 使用 M0 默认核心工具 SHA。在 226 重新核对实际文件清单、权限与 include roots。
 - 核对 profile.toolchain.supporting_tools：target_files_from_pac d43d09b5...5901cc、ota_from_target_files 142ec52d...888ab8、add_img_to_target_files 7c08bb01...7dbc7、avbtool e32e0259...fa6d5、delta_generator 57795ead...83708、signapk.jar 8a7b1842...d1913。
-- 拒绝 symlink/特殊文件、缺失必需项、哈希或大小不符、POSIX execute bit 缺失；文件数 ≤20,000、单文件 ≤512 MiB、总字节 ≤2 GiB、写入前磁盘预算 fail-closed。
+- 拒绝 symlink/特殊文件、缺失必需项、哈希或大小不符、POSIX execute bit 缺失；统一错误码为 SYMLINK_FORBIDDEN（source root、include root、目录或普通文件成员为 symlink）与 SPECIAL_FILE_FORBIDDEN（source root、include root 或文件成员非普通文件），不再返回旧的合并错误码；文件数 ≤20,000、单文件 ≤512 MiB、总字节 ≤2 GiB、写入前磁盘预算 fail-closed。
 - 只写 CAS blob/snapshot；失败不留有效 snapshot；materialize 到 job/toolchain 后目录/文件只读，cache/job/manifest 无 key-like 内容。
+- POSIX 清理 job-private toolchain 等 owned 路径时，force_rmtree 仅对目标及其内部目录恢复写/搜索权限：先 chmod owned 目录 0700，再 bottom-up 先恢复每层目录 u+rwx 后 unlink/rmdir；不 chmod 目标父目录、共享 CAS/cache 或源树，不吞 walk/chmod/unlink/rmdir 失败。正常、异常、取消、超时与 stale clean 都走同一清理；残留或失败保持 cleanup=failed、作业 FAILED、退出码14。
 
 ### 3. RealKeyInjector
 
@@ -50,7 +51,7 @@
 - -d 仅映射工具 --downgrade；-o 仅映射 --override_timestamp，不是直接 keep 标志。拒绝 -w/-r/-s/-x、错位/冲突/重复 -d/-o、未允许或未 verified 操作。
 - ExecutionGate 在创建 job 前执行 wipe 规定的隐藏二次确认并在 manifest 记录 required/provided/method/confirmed_at/token_sha256，不存原始 token；keep 不要求 wipe token，也不伪称清数据。
 - 校验 job-private toolchain cwd、只读工具/可执行文件、overlay 前缀、授权根输入与 staging 直接子文件；创建 bin/home/tmp/cache 0700 与 mktemp wrapper 0700，PATH/HOME/TMPDIR/cache/PYTHONDONTWRITEBYTECODE 受控；记录 heartbeat，finally 清理 owned entries。
-- 运行后检查无残留进程与 bin/home/tmp/cache/heartbeat/toolchain/private/staging/verifier，源工具/PAC/key/SPRD 树未变。
+- 运行后检查无残留进程与 bin/home/tmp/cache/heartbeat/toolchain/private/staging/verifier，源工具/PAC/key/SPRD 树未变；Linux 实跑必须验证 0555 materialized 目录和 0444/0555 文件（含 signapk.jar、data.bin）可被同一 owned cleanup 删除且共享 cache 权限/内容未变。
 
 ### 5. RealOtaValidator 与签名契约
 
@@ -77,5 +78,6 @@
 - RealToolchainImporter、RealKeyInjector（主完整 X.509 SHA-256、独立 DER SHA-1、SPKI DER SHA-256）、RealRunnerAdapter（from_verified_profile、四类 allowlist）、HeartbeatWriter/强杀恢复与 CAS 清理。
 - RealOtaValidator：四类合成 A17 结构/元数据/指纹；wipe/keep 错配 metadata 或 POWERWASH fail-closed；未配置 verifier blocked。
 - JobPrivateSignatureVerifierProvisioner/ContractSignatureVerifier：合成 ELF/源 ZIP 的哈希/大小/条目/类型校验、显式只读 binary 复制、非 fresh 目录拒绝、固定 argv/cwd/env、精确 marker、signed-data Digest、失败清理、无输出原文。
+- v6 清理回归：test_linux_cleanup_regressions.py 验证 chmod-before-unlink/rmdir 顺序、owned 目录失败传播、共享 cache 不被放宽、取消/超时/stale 后 0444/0555 工具树无残留、清理失败转 FAILED/退出码14；POSIX 真实 symlink/FIFO 用例断言 SYMLINK_FORBIDDEN / SPECIAL_FILE_FORBIDDEN，在 Linux 上不跳过。
 - 合成 A17 M3 集成：RealToolchainImporter + RealKeyInjector + RealRunnerAdapter + ContractSignatureVerifier(fake command runner) + RealOtaValidator + JobEngine 四类本地 full/upgrade/wipe/keep SUCCEEDED 并清理；未执行真实工具或 226。
 - 正式 package run CLI：四类真实 adapter 合成执行、validation evidence/provenance、stdout JSON/stderr human summary、token/key 不泄密；未 verified 4、A16 downgrade 5、缺/旧 output_dir 5、jobs 路径越界 15、wipe 错/缺 token 7/15、keep 不接受 wipe stdin 2、bad timeout 2、runner failure 8、timeout 9、pre-cancel 10 与 finally cleanup。

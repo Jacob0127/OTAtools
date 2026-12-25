@@ -233,8 +233,16 @@ class RealToolchainImporter:
             source_info = os.lstat(str(source))
         except OSError as exc:
             raise ToolchainImportError("prebuilt source_root is unavailable") from exc
-        if _is_link(source) or not stat_module.S_ISDIR(source_info.st_mode):
-            raise ToolchainImportError("prebuilt source_root must be a regular non-symlink directory")
+        if _is_link(source):
+            raise ToolchainImportError(
+                "prebuilt source_root must not be a symlink",
+                details={"reason": "SYMLINK_FORBIDDEN", "path": "source_root"},
+            )
+        if not stat_module.S_ISDIR(source_info.st_mode):
+            raise ToolchainImportError(
+                "prebuilt source_root must be a directory",
+                details={"reason": "SPECIAL_FILE_FORBIDDEN", "path": "source_root"},
+            )
 
         enforce_modes = self.policy.enforce_posix_modes
         if enforce_modes is None:
@@ -301,10 +309,15 @@ class RealToolchainImporter:
                         info = os.lstat(str(candidate))
                     except OSError as exc:
                         raise ToolchainImportError(f"cannot stat toolchain file: {relative}") from exc
-                    if _is_link(candidate) or not stat_module.S_ISREG(info.st_mode):
+                    if _is_link(candidate):
                         raise ToolchainImportError(
-                            f"symlink or special file is forbidden: {relative}",
-                            details={"reason": "SYMLINK_OR_SPECIAL_FORBIDDEN", "path": relative},
+                            f"symlink file is forbidden: {relative}",
+                            details={"reason": "SYMLINK_FORBIDDEN", "path": relative},
+                        )
+                    if not stat_module.S_ISREG(info.st_mode):
+                        raise ToolchainImportError(
+                            f"special file is forbidden: {relative}",
+                            details={"reason": "SPECIAL_FILE_FORBIDDEN", "path": relative},
                         )
                     lowered = relative.lower()
                     if lowered.endswith(self.policy.exclude_key_suffixes):
