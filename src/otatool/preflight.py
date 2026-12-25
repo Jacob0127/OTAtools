@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import ntpath
 import os
+import posixpath
 import shutil
 import stat as stat_module
 from pathlib import Path
@@ -19,7 +21,7 @@ from .models import (
     PackageRequest,
     PreflightReport,
 )
-from .profile import is_within
+from .profile import is_within, path_flavor
 
 
 class Probe(Protocol):
@@ -60,27 +62,33 @@ class SystemProbe:
         return hash_file(path)
 
 
-def normalize_request_input(path: str) -> str:
-    """Resolve a user-supplied input path for the current host without opening it."""
+def normalize_request_input(path: str, *, runtime_platform: str | None = None) -> str:
+    """Resolve an input path for the native host or a declared foreign Linux runtime."""
 
+    if runtime_platform == "linux" and os.name != "posix":
+        if not isinstance(path, str) or not path.startswith("/"):
+            raise ValueError("a Linux-runtime profile requires an absolute POSIX input path on this host")
+        return posixpath.normpath(path)
     return str(Path(path).expanduser().resolve(strict=False))
 
 
 def _nearest_existing_dir(path: str, probe: Probe) -> tuple[str | None, str | None, str | None]:
-    current = Path(path)
+    module = ntpath if path_flavor(path) == "windows" else posixpath
+    current = module.normpath(path)
     while True:
         try:
-            info = probe.stat(str(current))
+            info = probe.stat(current)
         except FileNotFoundError:
-            if current.parent == current:
+            parent = module.dirname(current)
+            if parent == current:
                 return None, None, "no existing ancestor directory"
-            current = current.parent
+            current = parent
             continue
         except OSError as exc:
             return None, None, f"cannot stat path: {exc}"
         if stat_module.S_ISDIR(info.st_mode):
-            return str(current), str(current), None
-        return None, str(current), "an existing path component is not a directory"
+            return current, current, None
+        return None, current, "an existing path component is not a directory"
 
 
 def run_preflight(
@@ -132,14 +140,25 @@ def run_preflight(
     )
 
     operation_supported = request.operation in profile.supported_operations and request.operation in toolchain.outputs
+    blocked_reasons = profile.blocked_operations.get(request.operation, ())
+    if operation_supported:
+        operation_code = "OPERATION_SUPPORTED"
+        operation_message = f"operation {request.operation.value} is supported by this profile"
+    elif blocked_reasons:
+        operation_code = "OPERATION_BLOCKED"
+        operation_message = (
+            f"operation {request.operation.value} is explicitly blocked: "
+            + "; ".join(blocked_reasons)
+        )
+    else:
+        operation_code = "OPERATION_UNSUPPORTED"
+        operation_message = f"operation {request.operation.value} is not supported by this profile"
     add(
         "operation.supported",
         operation_supported,
-        "OPERATION_SUPPORTED" if operation_supported else "OPERATION_UNSUPPORTED",
-        f"operation {request.operation.value} is supported by this profile"
-        if operation_supported
-        else f"operation {request.operation.value} is not supported by this profile",
-        details={"operation": request.operation.value},
+        operation_code,
+        operation_message,
+        details={"operation": request.operation.value, "blockers": list(blocked_reasons)},
     )
 
     if request.operation is Operation.DOWNGRADE_WIPE:
@@ -192,52 +211,63 @@ def run_preflight(
     check_directory("tools_dir.directory", toolchain.tools_dir, "toolchain.tools_dir")
 
     archive_path = profile.tools_archive
-    archive_inside_key_dir = is_within(archive_path, profile.key_dir, allow_equal=True)
-    if archive_inside_key_dir:
+    if archive_path is None:
         add(
-            "tools_archive.file",
-            False,
-            "TOOLS_ARCHIVE_INSIDE_KEY_DIR",
-            "tools archive must not be inside key_dir",
-            details={"path": archive_path},
+            "toolchain.source_kind",
+            toolchain.source_kind == "prebuilt_directory",
+            "PREBUILT_DIRECTORY_SOURCE" if toolchain.source_kind == "prebuilt_directory" else "TOOLS_SOURCE_MISSING",
+            "profile uses an evidenced prebuilt toolchain directory; no tools archive is required"
+            if toolchain.source_kind == "prebuilt_directory"
+            else "profile has neither a tools archive nor a modeled prebuilt toolchain directory",
+            details={"source_kind": toolchain.source_kind, "tools_dir": toolchain.tools_dir},
         )
     else:
-        try:
-            archive_stat = active_probe.stat(archive_path)
-        except OSError as exc:
-            add("tools_archive.file", False, "TOOLS_ARCHIVE_MISSING", f"tools archive is missing or cannot be statted: {exc}", details={"path": archive_path})
+        archive_inside_key_dir = is_within(archive_path, profile.key_dir, allow_equal=True)
+        if archive_inside_key_dir:
+            add(
+                "tools_archive.file",
+                False,
+                "TOOLS_ARCHIVE_INSIDE_KEY_DIR",
+                "tools archive must not be inside key_dir",
+                details={"path": archive_path},
+            )
         else:
-            if not stat_module.S_ISREG(archive_stat.st_mode):
-                add("tools_archive.file", False, "TOOLS_ARCHIVE_NOT_FILE", "tools archive is not a regular file", details={"path": archive_path})
-            elif not active_probe.access(archive_path, os.R_OK):
-                add("tools_archive.file", False, "TOOLS_ARCHIVE_PERMISSION_DENIED", "tools archive is not readable", details={"path": archive_path})
+            try:
+                archive_stat = active_probe.stat(archive_path)
+            except OSError as exc:
+                add("tools_archive.file", False, "TOOLS_ARCHIVE_MISSING", f"tools archive is missing or cannot be statted: {exc}", details={"path": archive_path})
             else:
-                add("tools_archive.file", True, "TOOLS_ARCHIVE_OK", "tools archive exists and is readable", details={"path": archive_path, "size_bytes": archive_stat.st_size})
-                try:
-                    tools_archive_sha256 = active_probe.sha256(archive_path)
-                except OSError as exc:
-                    add("tools_archive.sha256", False, "TOOLS_ARCHIVE_HASH_READ_FAILED", f"cannot hash tools archive: {exc}", details={"path": archive_path})
+                if not stat_module.S_ISREG(archive_stat.st_mode):
+                    add("tools_archive.file", False, "TOOLS_ARCHIVE_NOT_FILE", "tools archive is not a regular file", details={"path": archive_path})
+                elif not active_probe.access(archive_path, os.R_OK):
+                    add("tools_archive.file", False, "TOOLS_ARCHIVE_PERMISSION_DENIED", "tools archive is not readable", details={"path": archive_path})
                 else:
-                    if profile.tools_sha256 is None:
-                        add(
-                            "tools_archive.sha256",
-                            False,
-                            "TOOLS_HASH_NOT_CONFIGURED",
-                            "tools_sha256 is not configured; archive hash was computed but not verified",
-                            details={"path": archive_path, "sha256": tools_archive_sha256},
-                            required=False,
-                            warning=True,
-                        )
-                    elif tools_archive_sha256 == profile.tools_sha256:
-                        add("tools_archive.sha256", True, "TOOLS_ARCHIVE_HASH_OK", "tools archive SHA-256 matches the profile", details={"path": archive_path, "sha256": tools_archive_sha256})
+                    add("tools_archive.file", True, "TOOLS_ARCHIVE_OK", "tools archive exists and is readable", details={"path": archive_path, "size_bytes": archive_stat.st_size})
+                    try:
+                        tools_archive_sha256 = active_probe.sha256(archive_path)
+                    except OSError as exc:
+                        add("tools_archive.sha256", False, "TOOLS_ARCHIVE_HASH_READ_FAILED", f"cannot hash tools archive: {exc}", details={"path": archive_path})
                     else:
-                        add(
-                            "tools_archive.sha256",
-                            False,
-                            "TOOLS_ARCHIVE_HASH_MISMATCH",
-                            "tools archive SHA-256 does not match the profile",
-                            details={"path": archive_path, "expected": profile.tools_sha256, "actual": tools_archive_sha256},
-                        )
+                        if profile.tools_sha256 is None:
+                            add(
+                                "tools_archive.sha256",
+                                False,
+                                "TOOLS_HASH_NOT_CONFIGURED",
+                                "tools_sha256 is not configured; archive hash was computed but not verified",
+                                details={"path": archive_path, "sha256": tools_archive_sha256},
+                                required=False,
+                                warning=True,
+                            )
+                        elif tools_archive_sha256 == profile.tools_sha256:
+                            add("tools_archive.sha256", True, "TOOLS_ARCHIVE_HASH_OK", "tools archive SHA-256 matches the profile", details={"path": archive_path, "sha256": tools_archive_sha256})
+                        else:
+                            add(
+                                "tools_archive.sha256",
+                                False,
+                                "TOOLS_ARCHIVE_HASH_MISMATCH",
+                                "tools archive SHA-256 does not match the profile",
+                                details={"path": archive_path, "expected": profile.tools_sha256, "actual": tools_archive_sha256},
+                            )
 
     executable_path = toolchain.executable.path
     executable_inside_key_dir = is_within(executable_path, profile.key_dir, allow_equal=True)
@@ -292,7 +322,10 @@ def run_preflight(
         if name not in request.inputs:
             continue
         try:
-            input_path = normalize_request_input(request.inputs[name])
+            input_path = normalize_request_input(
+                request.inputs[name],
+                runtime_platform=profile.runtime.get("platform"),
+            )
         except (OSError, RuntimeError, ValueError) as exc:
             add(
                 f"input.{name}.file",
@@ -372,11 +405,17 @@ def run_preflight(
         check_writable(f"write_dir.{index}.permissions", write_dir, f"write_dir[{index}]")
         checked_write_markers.add(write_dir.casefold() if ":" in write_dir[:3] else write_dir)
 
-    check_writable("cwd.permissions", toolchain.cwd, "toolchain.cwd")
+    if toolchain.source_kind == "prebuilt_directory" and is_within(
+        toolchain.cwd, toolchain.tools_dir, allow_equal=True
+    ):
+        check_directory("cwd.readonly_access", toolchain.cwd, "toolchain.cwd")
+    else:
+        check_writable("cwd.permissions", toolchain.cwd, "toolchain.cwd")
 
     output_path = toolchain.outputs.get(request.operation) if operation_supported else None
     if output_path is not None:
-        output_parent = str(Path(output_path).parent)
+        path_module = ntpath if path_flavor(output_path) == "windows" else posixpath
+        output_parent = path_module.dirname(output_path)
         pending_parents: list[str] = []
         current = output_parent
         while current and not path_flavor_equals(current, profile.out_dir):
@@ -386,7 +425,7 @@ def run_preflight(
             if marker not in checked_write_markers:
                 pending_parents.append(current)
                 checked_write_markers.add(marker)
-            parent = str(Path(current).parent)
+            parent = path_module.dirname(current)
             if parent == current:
                 break
             current = parent

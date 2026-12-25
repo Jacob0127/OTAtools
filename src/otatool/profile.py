@@ -19,7 +19,9 @@ from .models import (
 )
 
 PROFILE_SCHEMA_VERSION = 1
+PROFILE_SCHEMA_VERSION_V2 = 2
 TOOLCHAIN_PROFILE_VERSION = 1
+TOOLCHAIN_PROFILE_VERSION_V2 = 2
 DEFAULT_MIN_FREE_BYTES = 1024 ** 3
 MAX_PROFILE_BYTES = 1024 * 1024
 
@@ -47,6 +49,27 @@ TOP_LEVEL_REQUIRED = {
     "toolchain",
 }
 TOP_LEVEL_OPTIONAL = {"tools_sha256", "min_free_bytes"}
+TOP_LEVEL_REQUIRED_V2 = {
+    "schema_version",
+    "profile_id",
+    "platform",
+    "android_major",
+    "soc",
+    "source_project",
+    "sys_dir",
+    "out_dir",
+    "lunch",
+    "key_dir",
+    "jobs",
+    "supported_operations",
+    "verified",
+    "toolchain",
+    "runtime",
+    "evidence",
+    "blocked_operations",
+    "signing_certificate_fingerprint",
+}
+TOP_LEVEL_OPTIONAL_V2 = {"min_free_bytes", "project_facts"}
 TOOLCHAIN_REQUIRED = {
     "toolchain_version",
     "tools_dir",
@@ -56,8 +79,15 @@ TOOLCHAIN_REQUIRED = {
     "outputs",
 }
 TOOLCHAIN_OPTIONAL = {"write_dirs"}
+TOOLCHAIN_REQUIRED_V2 = TOOLCHAIN_REQUIRED | {"source_kind"}
 EXECUTABLE_REQUIRED = {"path"}
 EXECUTABLE_OPTIONAL = {"sha256"}
+RUNTIME_REQUIRED = {"host", "platform", "authorized_root", "os", "kernel", "arch"}
+EVIDENCE_REQUIRED = {"branch", "commit", "document", "recorded_date", "operation_status"}
+EVIDENCE_OPTIONAL = {"unverified_fields", "residual_blockers"}
+PROJECT_FACTS_ALLOWED = {"name", "target_project", "build_variant", "package_build_type"}
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class DuplicateKeyError(ValueError):
@@ -256,8 +286,248 @@ def _check_object_keys(
             })
 
 
+def _validate_string_list(
+    value: Any,
+    field: str,
+    issues: list[dict[str, str]],
+    *,
+    allow_empty: bool,
+) -> list[str] | None:
+    if not isinstance(value, list):
+        issues.append({"field": field, "code": "SCHEMA_INVALID_TYPE", "message": "must be an array of strings"})
+        return None
+    if not allow_empty and not value:
+        issues.append({"field": field, "code": "SCHEMA_INVALID_VALUE", "message": "must be a non-empty array"})
+        return None
+    result: list[str] = []
+    for index, item in enumerate(value):
+        item_field = f"{field}[{index}]"
+        if not isinstance(item, str) or not item or item != item.strip() or len(item) > 512:
+            issues.append({
+                "field": item_field,
+                "code": "SCHEMA_INVALID_VALUE",
+                "message": "must be a non-empty trimmed string up to 512 characters",
+            })
+            continue
+        result.append(item)
+    return result
+
+
+def _validate_runtime_v2(data: Any, issues: list[dict[str, str]]) -> dict[str, Any]:
+    runtime: dict[str, Any] = {}
+    if not isinstance(data, dict):
+        issues.append({"field": "runtime", "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
+        return runtime
+    _check_object_keys(data, "runtime", RUNTIME_REQUIRED, set(), issues)
+    for key in ("host", "platform", "os", "kernel", "arch"):
+        value = _validate_plain_string(data.get(key), f"runtime.{key}", issues, maximum=256)
+        if value is not None:
+            runtime[key] = value
+    if data.get("platform") != "linux":
+        issues.append({"field": "runtime.platform", "code": "SCHEMA_INVALID_VALUE", "message": "must be 'linux'"})
+        runtime["platform"] = "linux"
+    authorized_root = _normalize_field_path(
+        data.get("authorized_root"),
+        "runtime.authorized_root",
+        issues,
+    )
+    if authorized_root is not None:
+        runtime["authorized_root"] = authorized_root
+    return runtime
+
+
+def _validate_evidence_v2(
+    data: Any,
+    issues: list[dict[str, str]],
+) -> tuple[dict[str, Any], dict[Operation, tuple[str, ...]], dict[Operation, tuple[str, ...]]]:
+    evidence: dict[str, Any] = {}
+    statuses: dict[Operation, tuple[str, ...]] = {}
+    status_blockers: dict[Operation, tuple[str, ...]] = {}
+    if not isinstance(data, dict):
+        issues.append({"field": "evidence", "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
+        return evidence, statuses, status_blockers
+    _check_object_keys(data, "evidence", EVIDENCE_REQUIRED, EVIDENCE_OPTIONAL, issues)
+
+    branch = _validate_plain_string(data.get("branch"), "evidence.branch", issues, maximum=128)
+    document = _validate_plain_string(data.get("document"), "evidence.document", issues, maximum=256)
+    commit = data.get("commit")
+    if not isinstance(commit, str) or COMMIT_RE.fullmatch(commit) is None:
+        issues.append({
+            "field": "evidence.commit",
+            "code": "SCHEMA_INVALID_VALUE",
+            "message": "must be a 40-character lowercase Git commit hash",
+        })
+        commit_value = None
+    else:
+        commit_value = commit
+    recorded_date = data.get("recorded_date")
+    if not isinstance(recorded_date, str) or DATE_RE.fullmatch(recorded_date) is None:
+        issues.append({
+            "field": "evidence.recorded_date",
+            "code": "SCHEMA_INVALID_VALUE",
+            "message": "must use YYYY-MM-DD",
+        })
+        recorded_date_value = None
+    else:
+        recorded_date_value = recorded_date
+    if branch is not None:
+        evidence["branch"] = branch
+    if commit_value is not None:
+        evidence["commit"] = commit_value
+    if document is not None:
+        evidence["document"] = document
+    if recorded_date_value is not None:
+        evidence["recorded_date"] = recorded_date_value
+
+    operation_raw = data.get("operation_status")
+    operation_status_serialized: dict[str, Any] = {}
+    if not isinstance(operation_raw, dict):
+        issues.append({
+            "field": "evidence.operation_status",
+            "code": "SCHEMA_INVALID_TYPE",
+            "message": "must be an object keyed by all four operations",
+        })
+    else:
+        allowed = {operation.value for operation in Operation}
+        for key in operation_raw:
+            if key not in allowed:
+                issues.append({
+                    "field": f"evidence.operation_status.{key}",
+                    "code": "SCHEMA_UNKNOWN_OPERATION",
+                    "message": f"unknown operation evidence key: {key}",
+                })
+        for operation in Operation:
+            field = f"evidence.operation_status.{operation.value}"
+            item = operation_raw.get(operation.value)
+            if item is None:
+                issues.append({
+                    "field": field,
+                    "code": "SCHEMA_MISSING_FIELD",
+                    "message": "operation evidence is required for every operation",
+                })
+                continue
+            if not isinstance(item, dict):
+                issues.append({"field": field, "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
+                continue
+            _check_object_keys(item, field, {"status", "evidence", "blockers"}, set(), issues)
+            status = item.get("status")
+            if status not in {"verified", "blocked"}:
+                issues.append({
+                    "field": f"{field}.status",
+                    "code": "SCHEMA_INVALID_VALUE",
+                    "message": "must be 'verified' or 'blocked'",
+                })
+                status = None
+            refs = _validate_string_list(item.get("evidence"), f"{field}.evidence", issues, allow_empty=True)
+            blockers = _validate_string_list(item.get("blockers"), f"{field}.blockers", issues, allow_empty=True)
+            if refs is not None and blockers is not None and status is not None:
+                if status == "verified" and (not refs or blockers):
+                    issues.append({
+                        "field": field,
+                        "code": "SCHEMA_OPERATION_EVIDENCE_INVALID",
+                        "message": "verified operation requires non-empty evidence and no blockers",
+                    })
+                elif status == "blocked" and not blockers:
+                    issues.append({
+                        "field": field,
+                        "code": "SCHEMA_OPERATION_EVIDENCE_INVALID",
+                        "message": "blocked operation requires at least one explicit blocker",
+                    })
+                statuses[operation] = tuple(refs)
+                status_blockers[operation] = tuple(blockers)
+                operation_status_serialized[operation.value] = {
+                    "status": status,
+                    "evidence": list(refs),
+                    "blockers": list(blockers),
+                }
+        evidence["operation_status"] = operation_status_serialized
+
+    unverified_raw = data.get("unverified_fields", [])
+    unverified_serialized: list[dict[str, str]] = []
+    if not isinstance(unverified_raw, list):
+        issues.append({
+            "field": "evidence.unverified_fields",
+            "code": "SCHEMA_INVALID_TYPE",
+            "message": "must be an array of objects",
+        })
+    else:
+        for index, item in enumerate(unverified_raw):
+            field = f"evidence.unverified_fields[{index}]"
+            if not isinstance(item, dict):
+                issues.append({"field": field, "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
+                continue
+            _check_object_keys(item, field, {"field", "status", "reason"}, set(), issues)
+            item_field = _validate_plain_string(item.get("field"), f"{field}.field", issues, maximum=128)
+            item_status = item.get("status")
+            if item_status not in {"unverified", "observed_only"}:
+                issues.append({
+                    "field": f"{field}.status",
+                    "code": "SCHEMA_INVALID_VALUE",
+                    "message": "must be 'unverified' or 'observed_only'",
+                })
+                item_status = None
+            reason = _validate_plain_string(item.get("reason"), f"{field}.reason", issues, maximum=512)
+            if item_field is not None and item_status is not None and reason is not None:
+                unverified_serialized.append({
+                    "field": item_field,
+                    "status": item_status,
+                    "reason": reason,
+                })
+    evidence["unverified_fields"] = unverified_serialized
+
+    residual = _validate_string_list(
+        data.get("residual_blockers", []),
+        "evidence.residual_blockers",
+        issues,
+        allow_empty=True,
+    )
+    evidence["residual_blockers"] = residual or []
+    return evidence, statuses, status_blockers
+
+
+def _validate_blocked_operations_v2(
+    data: Any,
+    issues: list[dict[str, str]],
+) -> dict[Operation, tuple[str, ...]]:
+    result: dict[Operation, tuple[str, ...]] = {}
+    if not isinstance(data, dict):
+        issues.append({
+            "field": "blocked_operations",
+            "code": "SCHEMA_INVALID_TYPE",
+            "message": "must be an object keyed by blocked operations",
+        })
+        return result
+    allowed = {operation.value for operation in Operation}
+    for key, raw_reasons in data.items():
+        field = f"blocked_operations.{key}"
+        if key not in allowed:
+            issues.append({"field": field, "code": "SCHEMA_UNKNOWN_OPERATION", "message": f"unknown operation: {key}"})
+            continue
+        reasons = _validate_string_list(raw_reasons, field, issues, allow_empty=False)
+        if reasons is not None:
+            result[Operation(key)] = tuple(reasons)
+    return result
+
+
+def _validate_project_facts_v2(data: Any, issues: list[dict[str, str]]) -> dict[str, str]:
+    result: dict[str, str] = {}
+    if data is None:
+        return result
+    if not isinstance(data, dict):
+        issues.append({"field": "project_facts", "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
+        return result
+    _check_object_keys(data, "project_facts", set(), PROJECT_FACTS_ALLOWED, issues)
+    for key, value in data.items():
+        if key not in PROJECT_FACTS_ALLOWED:
+            continue
+        validated = _validate_plain_string(value, f"project_facts.{key}", issues, maximum=256)
+        if validated is not None:
+            result[key] = validated
+    return result
+
+
 def validate_profile_data(data: Any) -> ProjectProfile:
-    """Validate profile data against schema version 1 and return normalized models."""
+    """Validate profile data against strict schema version 1 or version 2."""
 
     issues: list[dict[str, str]] = []
     if not isinstance(data, dict):
@@ -266,15 +536,21 @@ def validate_profile_data(data: Any) -> ProjectProfile:
             [{"field": "$", "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"}],
         )
 
-    _check_object_keys(data, "", TOP_LEVEL_REQUIRED, TOP_LEVEL_OPTIONAL, issues)
-
     schema_version = data.get("schema_version")
-    if not _is_int(schema_version) or schema_version != PROFILE_SCHEMA_VERSION:
+    is_v2 = _is_int(schema_version) and schema_version == PROFILE_SCHEMA_VERSION_V2
+    if not _is_int(schema_version) or schema_version not in (PROFILE_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION_V2):
         issues.append({
             "field": "schema_version",
             "code": "SCHEMA_UNSUPPORTED_VERSION",
-            "message": f"must be the integer {PROFILE_SCHEMA_VERSION}",
+            "message": f"must be integer {PROFILE_SCHEMA_VERSION} or {PROFILE_SCHEMA_VERSION_V2}",
         })
+    _check_object_keys(
+        data,
+        "",
+        TOP_LEVEL_REQUIRED_V2 if is_v2 else TOP_LEVEL_REQUIRED,
+        TOP_LEVEL_OPTIONAL_V2 if is_v2 else TOP_LEVEL_OPTIONAL,
+        issues,
+    )
 
     profile_id = data.get("profile_id")
     if isinstance(profile_id, str) and PROFILE_ID_RE.fullmatch(profile_id):
@@ -307,11 +583,14 @@ def validate_profile_data(data: Any) -> ProjectProfile:
     lunch = _validate_plain_string(data.get("lunch"), "lunch", issues)
 
     normalized_paths: dict[str, str | None] = {}
-    for field in ("source_project", "sys_dir", "out_dir", "tools_archive", "key_dir"):
+    common_path_fields = ("source_project", "sys_dir", "out_dir", "key_dir")
+    path_fields = common_path_fields if is_v2 else common_path_fields + ("tools_archive",)
+    for field in path_fields:
         normalized_paths[field] = _normalize_field_path(data.get(field), field, issues)
+    normalized_paths.setdefault("tools_archive", None)
 
     tools_sha256: str | None = None
-    if "tools_sha256" in data:
+    if not is_v2 and "tools_sha256" in data:
         tools_sha256 = _validate_sha256(data.get("tools_sha256"), "tools_sha256", issues)
 
     min_free_bytes = data.get("min_free_bytes", DEFAULT_MIN_FREE_BYTES)
@@ -319,7 +598,9 @@ def validate_profile_data(data: Any) -> ProjectProfile:
         issues.append({"field": "min_free_bytes", "code": "SCHEMA_INVALID_VALUE", "message": "must be a positive integer"})
 
     jobs = data.get("jobs")
-    if not _is_int(jobs) or not 1 <= jobs <= 1024:
+    if is_v2 and jobs is None:
+        pass
+    elif not _is_int(jobs) or not 1 <= jobs <= 1024:
         issues.append({"field": "jobs", "code": "SCHEMA_INVALID_VALUE", "message": "must be an integer from 1 through 1024"})
 
     verified = data.get("verified")
@@ -352,6 +633,67 @@ def validate_profile_data(data: Any) -> ProjectProfile:
             seen_ops.add(item)
             supported_operations.append(operation)
 
+    blocked_operations: dict[Operation, tuple[str, ...]] = {}
+    signing_certificate_fingerprint: str | None = None
+    runtime: dict[str, Any] = {}
+    evidence: dict[str, Any] = {}
+    evidence_statuses: dict[Operation, tuple[str, ...]] = {}
+    evidence_blockers: dict[Operation, tuple[str, ...]] = {}
+    project_facts: dict[str, str] = {}
+    if is_v2:
+        runtime = _validate_runtime_v2(data.get("runtime"), issues)
+        blocked_operations = _validate_blocked_operations_v2(data.get("blocked_operations"), issues)
+        evidence, evidence_statuses, evidence_blockers = _validate_evidence_v2(data.get("evidence"), issues)
+        signing_certificate_fingerprint = _validate_sha256(
+            data.get("signing_certificate_fingerprint"),
+            "signing_certificate_fingerprint",
+            issues,
+        )
+        project_facts = _validate_project_facts_v2(data.get("project_facts"), issues)
+
+        supported_set = {operation for operation in supported_operations}
+        expected_blocked = set(Operation) - supported_set
+        if set(blocked_operations) != expected_blocked:
+            issues.append({
+                "field": "blocked_operations",
+                "code": "SCHEMA_BLOCKED_OPERATIONS_MISMATCH",
+                "message": "blocked_operations keys must be exactly all operations not listed in supported_operations",
+            })
+        for operation in Operation:
+            if operation in supported_set:
+                if (
+                    evidence_statuses.get(operation) is None
+                    or not evidence_statuses.get(operation)
+                    or evidence_blockers.get(operation)
+                ):
+                    issues.append({
+                        "field": f"evidence.operation_status.{operation.value}",
+                        "code": "SCHEMA_OPERATION_EVIDENCE_MISMATCH",
+                        "message": "supported operation must have status=verified, non-empty evidence, and no blockers",
+                    })
+            else:
+                if not evidence_blockers.get(operation):
+                    issues.append({
+                        "field": f"evidence.operation_status.{operation.value}",
+                        "code": "SCHEMA_OPERATION_EVIDENCE_MISMATCH",
+                        "message": "unsupported operation must have status=blocked and explicit blockers",
+                    })
+                elif operation in blocked_operations and evidence_blockers.get(operation) != blocked_operations.get(operation):
+                    issues.append({
+                        "field": f"blocked_operations.{operation.value}",
+                        "code": "SCHEMA_BLOCKED_OPERATION_MISMATCH",
+                        "message": "blocked_operations reasons must match evidence.operation_status blockers",
+                    })
+        if verified is True and any(
+            not evidence_statuses.get(operation) or evidence_blockers.get(operation)
+            for operation in supported_operations
+        ):
+            issues.append({
+                "field": "verified",
+                "code": "SCHEMA_VERIFICATION_CONFLICT",
+                "message": "verified=true requires every supported operation to have verified real evidence",
+            })
+
     out_dir = normalized_paths.get("out_dir")
     key_dir = normalized_paths.get("key_dir")
     if out_dir and key_dir and (is_within(out_dir, key_dir, allow_equal=True) or is_within(key_dir, out_dir, allow_equal=True)):
@@ -366,17 +708,35 @@ def validate_profile_data(data: Any) -> ProjectProfile:
     if not isinstance(toolchain_raw, dict):
         issues.append({"field": "toolchain", "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
     else:
-        _check_object_keys(toolchain_raw, "toolchain", TOOLCHAIN_REQUIRED, TOOLCHAIN_OPTIONAL, issues)
+        _check_object_keys(
+            toolchain_raw,
+            "toolchain",
+            TOOLCHAIN_REQUIRED_V2 if is_v2 else TOOLCHAIN_REQUIRED,
+            TOOLCHAIN_OPTIONAL,
+            issues,
+        )
 
         toolchain_version = toolchain_raw.get("toolchain_version")
-        if not _is_int(toolchain_version) or toolchain_version != TOOLCHAIN_PROFILE_VERSION:
+        expected_toolchain_version = TOOLCHAIN_PROFILE_VERSION_V2 if is_v2 else TOOLCHAIN_PROFILE_VERSION
+        if not _is_int(toolchain_version) or toolchain_version != expected_toolchain_version:
             issues.append({
                 "field": "toolchain.toolchain_version",
                 "code": "SCHEMA_UNSUPPORTED_VERSION",
-                "message": f"must be the integer {TOOLCHAIN_PROFILE_VERSION}",
+                "message": f"must be the integer {expected_toolchain_version} for schema version {schema_version}",
             })
 
         tools_dir = _normalize_field_path(toolchain_raw.get("tools_dir"), "toolchain.tools_dir", issues)
+        source_kind: str | None = None
+        if is_v2:
+            raw_source_kind = toolchain_raw.get("source_kind")
+            if raw_source_kind != "prebuilt_directory":
+                issues.append({
+                    "field": "toolchain.source_kind",
+                    "code": "SCHEMA_INVALID_VALUE",
+                    "message": "schema version 2 currently requires source_kind='prebuilt_directory'",
+                })
+            else:
+                source_kind = raw_source_kind
         if tools_dir and key_dir and (
             is_within(tools_dir, key_dir, allow_equal=True)
             or is_within(key_dir, tools_dir, allow_equal=True)
@@ -404,6 +764,12 @@ def validate_profile_data(data: Any) -> ProjectProfile:
             executable_sha: str | None = None
             if "sha256" in executable_raw:
                 executable_sha = _validate_sha256(executable_raw.get("sha256"), "toolchain.executable.sha256", issues)
+            elif is_v2:
+                issues.append({
+                    "field": "toolchain.executable.sha256",
+                    "code": "SCHEMA_MISSING_FIELD",
+                    "message": "schema version 2 prebuilt toolchains require the executable SHA-256",
+                })
             executable_path: str | None = None
             raw_executable = executable_raw.get("path")
             if tools_dir is not None and isinstance(raw_executable, str):
@@ -432,12 +798,18 @@ def validate_profile_data(data: Any) -> ProjectProfile:
         raw_cwd = toolchain_raw.get("cwd")
         if out_dir is not None and isinstance(raw_cwd, str):
             try:
-                expanded_cwd = _expand_template(raw_cwd, {"out_dir": out_dir})
-                if not is_within(expanded_cwd, out_dir, allow_equal=True):
+                cwd_tokens = {"out_dir": out_dir}
+                if is_v2 and tools_dir is not None:
+                    cwd_tokens["tools_dir"] = tools_dir
+                expanded_cwd = _expand_template(raw_cwd, cwd_tokens)
+                cwd_allowed = is_within(expanded_cwd, out_dir, allow_equal=True)
+                if is_v2 and tools_dir is not None:
+                    cwd_allowed = cwd_allowed or is_within(expanded_cwd, tools_dir, allow_equal=True)
+                if not cwd_allowed:
                     issues.append({
                         "field": "toolchain.cwd",
-                        "code": "SCHEMA_CWD_OUTSIDE_OUT_DIR",
-                        "message": "cwd must resolve inside out_dir",
+                        "code": "SCHEMA_CWD_OUTSIDE_ALLOWED_ROOTS" if is_v2 else "SCHEMA_CWD_OUTSIDE_OUT_DIR",
+                        "message": "cwd must resolve inside out_dir or, for v2 prebuilt toolchains, toolchain.tools_dir",
                     })
                 else:
                     cwd = expanded_cwd
@@ -542,20 +914,47 @@ def validate_profile_data(data: Any) -> ProjectProfile:
             and len(outputs) == len(supported_operations)
         ):
             toolchain = ToolchainProfile(
-                toolchain_version=TOOLCHAIN_PROFILE_VERSION,
+                toolchain_version=expected_toolchain_version,
                 tools_dir=tools_dir,
                 executable=executable,
                 cwd=cwd,
                 key_prefix=key_prefix,
                 outputs=outputs,
                 write_dirs=tuple(write_dirs),
+                source_kind=source_kind,
             )
+
+    if is_v2 and isinstance(runtime.get("authorized_root"), str):
+        authorized_root = runtime["authorized_root"]
+        v2_paths: list[tuple[str, str]] = []
+        for field in ("source_project", "sys_dir", "out_dir", "key_dir"):
+            value = normalized_paths.get(field)
+            if value is not None:
+                v2_paths.append((field, value))
+        if toolchain is not None:
+            v2_paths.extend([
+                ("toolchain.tools_dir", toolchain.tools_dir),
+                ("toolchain.executable.path", toolchain.executable.path),
+                ("toolchain.cwd", toolchain.cwd),
+            ])
+            v2_paths.extend((f"toolchain.write_dirs[{index}]", path) for index, path in enumerate(toolchain.write_dirs))
+            v2_paths.extend(
+                (f"toolchain.outputs.{operation.value}", path)
+                for operation, path in toolchain.outputs.items()
+            )
+        for field, path in v2_paths:
+            if not is_within(path, authorized_root, allow_equal=True):
+                issues.append({
+                    "field": field,
+                    "code": "SCHEMA_PATH_OUTSIDE_RUNTIME_ROOT",
+                    "message": "schema version 2 paths must stay inside runtime.authorized_root",
+                })
 
     if issues:
         raise ProfileValidationError("profile schema validation failed", issues)
 
     return ProjectProfile(
-        schema_version=PROFILE_SCHEMA_VERSION,
+        schema_version=schema_version,  # type: ignore[arg-type]
         profile_id=profile_id,  # type: ignore[arg-type]
         platform=platform,
         android_major=android_major,  # type: ignore[arg-type]
@@ -572,6 +971,11 @@ def validate_profile_data(data: Any) -> ProjectProfile:
         verified=verified,  # type: ignore[arg-type]
         min_free_bytes=min_free_bytes,  # type: ignore[arg-type]
         toolchain=toolchain,  # type: ignore[arg-type]
+        blocked_operations=blocked_operations,
+        signing_certificate_fingerprint=signing_certificate_fingerprint,
+        runtime=runtime,
+        evidence=evidence,
+        project_facts=project_facts,
     )
 
 
