@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/otatool/profile.schema.v1.json",
+  "title": "OTAtool project and toolchain profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_id",
+    "platform",
+    "android_major",
+    "soc",
+    "source_project",
+    "sys_dir",
+    "out_dir",
+    "lunch",
+    "tools_archive",
+    "key_dir",
+    "jobs",
+    "supported_operations",
+    "verified",
+    "toolchain"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "profile_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "platform": { "const": "sprd" },
+    "android_major": { "type": "integer", "enum": [16, 17] },
+    "soc": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+    },
+    "source_project": { "$ref": "#/$defs/absolutePath" },
+    "sys_dir": { "$ref": "#/$defs/absolutePath" },
+    "out_dir": { "$ref": "#/$defs/absolutePath" },
+    "lunch": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "tools_archive": { "$ref": "#/$defs/absolutePath" },
+    "tools_sha256": { "$ref": "#/$defs/sha256" },
+    "key_dir": { "$ref": "#/$defs/absolutePath" },
+    "jobs": { "type": "integer", "minimum": 1, "maximum": 1024 },
+    "supported_operations": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/operation" }
+    },
+    "verified": { "type": "boolean" },
+    "min_free_bytes": { "type": "integer", "minimum": 1, "default": 1073741824 },
+    "toolchain": { "$ref": "#/$defs/toolchain" }
+  },
+  "$defs": {
+    "operation": {
+      "type": "string",
+      "enum": ["upgrade_delta", "full", "downgrade_wipe", "downgrade_keep"]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "absolutePath": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Normalized absolute POSIX or Windows path. The implementation rejects '..' components and resolves native paths before checking containment."
+    },
+    "pathTemplate": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Absolute path or a template using only the approved base placeholder for that field. Traversal and escapes are rejected after expansion."
+    },
+    "toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "toolchain_version",
+        "tools_dir",
+        "executable",
+        "cwd",
+        "key_prefix",
+        "outputs"
+      ],
+      "properties": {
+        "toolchain_version": { "const": 1 },
+        "tools_dir": { "$ref": "#/$defs/absolutePath" },
+        "executable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": {
+              "$ref": "#/$defs/pathTemplate",
+              "description": "Must normalize to a file strictly inside tools_dir; {tools_dir} is the only allowed placeholder."
+            },
+            "sha256": { "$ref": "#/$defs/sha256" }
+          }
+        },
+        "cwd": {
+          "$ref": "#/$defs/pathTemplate",
+          "description": "Must normalize inside out_dir; {out_dir} is the only allowed placeholder."
+        },
+        "key_prefix": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+          "description": "Controlled key filename prefix. It is joined to key_dir for -k; no key file is opened in M1."
+        },
+        "outputs": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "upgrade_delta": { "$ref": "#/$defs/pathTemplate" },
+            "full": { "$ref": "#/$defs/pathTemplate" },
+            "downgrade_wipe": { "$ref": "#/$defs/pathTemplate" },
+            "downgrade_keep": { "$ref": "#/$defs/pathTemplate" }
+          },
+          "description": "Keys must equal supported_operations. Values must be files inside out_dir and inside a configured write directory."
+        },
+        "write_dirs": {
+          "type": "array",
+          "minItems": 1,
+          "default": ["{out_dir}"],
+          "items": { "$ref": "#/$defs/pathTemplate" },
+          "description": "Each item must normalize inside out_dir; {out_dir} is the only allowed placeholder."
+        }
+      }
+    }
+  }
+}

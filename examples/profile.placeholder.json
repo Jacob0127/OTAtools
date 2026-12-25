@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "profile_id": "sprd-a17-placeholder",
+  "platform": "sprd",
+  "android_major": 17,
+  "soc": "sprd-placeholder",
+  "source_project": "/home/ota/aosp",
+  "sys_dir": "/home/ota/aosp/out/target/product/placeholder/system",
+  "out_dir": "/home/ota/out",
+  "lunch": "a17_placeholder-userdebug",
+  "tools_archive": "/home/ota/artifacts/otatools.zip",
+  "key_dir": "/home/ota/keys",
+  "jobs": 8,
+  "supported_operations": [
+    "upgrade_delta",
+    "full",
+    "downgrade_wipe",
+    "downgrade_keep"
+  ],
+  "verified": false,
+  "min_free_bytes": 1073741824,
+  "toolchain": {
+    "toolchain_version": 1,
+    "tools_dir": "/home/ota/toolchain",
+    "executable": {
+      "path": "{tools_dir}/bin/ota_from_target_files"
+    },
+    "cwd": "{out_dir}",
+    "key_prefix": "releasekey",
+    "outputs": {
+      "upgrade_delta": "{out_dir}/upgrade_delta.zip",
+      "full": "{out_dir}/full.zip",
+      "downgrade_wipe": "{out_dir}/downgrade_wipe.zip",
+      "downgrade_keep": "{out_dir}/downgrade_keep.zip"
+    },
+    "write_dirs": ["{out_dir}"]
+  }
+}
