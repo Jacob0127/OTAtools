@@ -10,9 +10,11 @@ from pathlib import Path
 from tests.helpers import ROOT  # noqa: F401 - ensures src is on sys.path
 from tests.m3_helpers import create_synthetic_prebuilt_toolchain
 
-from otatool.errors import RuntimeAdapterError
+from otatool.errors import ProfileNotVerifiedError, RuntimeAdapterError
 from otatool.heartbeat import read_heartbeat
 from otatool.job_store import force_rmtree
+from otatool.models import Operation
+from otatool.profile import load_profile
 from otatool.real_runner import RealRunnerAdapter
 from otatool.real_toolchain import PrebuiltImportPolicy, RealToolchainImporter
 from otatool.runner import ExecutionResult, ProcessSpec, RunStatus
@@ -122,16 +124,17 @@ class RealRunnerAdapterTests(unittest.TestCase):
         self.heartbeat_interval = 0.05
         self.adapter = self.make_adapter(InspectingFakeRunner())
 
-    def make_adapter(self, inner, *, enforce=None):
+    def make_adapter(self, inner, *, enforce=None, allowed_operations=None):
         if enforce is None:
             enforce = os.name == "posix"
-        mktemp = shutil.which("mktemp") or "/usr/bin/mktemp"
+        mktemp = shutil.which("mktemp") or "/bin/mktemp"
         return RealRunnerAdapter(
             authorized_root=self.authorized_root,
             inner=inner,
             mktemp_binary=mktemp,
             heartbeat_interval=self.heartbeat_interval,
             enforce_linux_environment=enforce,
+            allowed_operations=allowed_operations,
         )
 
     def full_spec(self) -> ProcessSpec:
@@ -204,10 +207,65 @@ class RealRunnerAdapterTests(unittest.TestCase):
         self.assertEqual(result.status, RunStatus.SUCCEEDED)
         self.assertEqual(inner.specs[0].argv[5], "-b")
 
+    def downgrade_spec(self, flag: str) -> ProcessSpec:
+        operation = Operation.DOWNGRADE_WIPE if flag == "-d" else Operation.DOWNGRADE_KEEP
+        base = self.full_spec()
+        return replace(
+            base,
+            argv=(
+                str(self.tool_path),
+                "-p",
+                "sharkl5pro",
+                "-k",
+                str(self.overlay / "releasekey"),
+                flag,
+                "-b",
+                str(self.target_pac),
+                "-t",
+                str(self.base_pac),
+                str(self.staging / (operation.value + ".zip")),
+            ),
+            env={**base.env, "OTATOOL_OPERATION": operation.value},
+        )
+
+    def test_a17_wipe_and_keep_fixed_shapes_require_explicit_operation_allowlist(self) -> None:
+        for flag, operation in (
+            ("-d", Operation.DOWNGRADE_WIPE),
+            ("-o", Operation.DOWNGRADE_KEEP),
+        ):
+            with self.subTest(operation=operation.value):
+                inner = InspectingFakeRunner()
+                adapter = self.make_adapter(
+                    inner,
+                    allowed_operations=tuple(Operation),
+                )
+                result = adapter.run(self.downgrade_spec(flag))
+                self.assertEqual(result.status, RunStatus.SUCCEEDED)
+                self.assertEqual(result.argv[5], flag)
+                self.assertEqual(result.argv[6:9], ("-b", str(self.target_pac), "-t"))
+                self.assertNotIn("-w", result.argv)
+                self.assertNotIn("-r", result.argv)
+                self.assertNotIn("-s", result.argv)
+                self.assertNotIn("-x", result.argv)
+
+        strict_default = self.make_adapter(InspectingFakeRunner())
+        with self.assertRaises(RuntimeAdapterError):
+            strict_default.run(self.downgrade_spec("-d"))
+        self.assertFalse((self.job_root / "bin").exists())
+
+    def test_from_verified_profile_refuses_unverified_profile_before_adapter_creation(self) -> None:
+        unverified = load_profile(ROOT / "examples" / "profile.placeholder.json")
+        with self.assertRaises(ProfileNotVerifiedError):
+            RealRunnerAdapter.from_verified_profile(
+                unverified,
+                inner=InspectingFakeRunner(),
+                enforce_linux_environment=False,
+            )
+
     def test_destructive_or_extra_flags_cwd_input_key_output_and_tool_escape_are_rejected(self) -> None:
         spec = self.full_spec()
         bad_cases = {
-            "destructive-flag": replace(
+            "misplaced-destructive-flag": replace(
                 spec,
                 argv=(
                     str(self.tool_path),
@@ -218,6 +276,40 @@ class RealRunnerAdapterTests(unittest.TestCase):
                     "-d",
                     str(self.target_pac),
                     str(self.staging / "full.zip"),
+                ),
+            ),
+            "wipe-not-enabled-by-default": self.downgrade_spec("-d"),
+            "conflicting-downgrade-flags": replace(
+                self.downgrade_spec("-d"),
+                argv=(
+                    str(self.tool_path),
+                    "-p",
+                    "sharkl5pro",
+                    "-k",
+                    str(self.overlay / "releasekey"),
+                    "-d",
+                    "-b",
+                    "-o",
+                    "-t",
+                    str(self.base_pac),
+                    str(self.staging / "downgrade_wipe.zip"),
+                ),
+            ),
+            "extra-w-flag": replace(
+                self.downgrade_spec("-d"),
+                argv=(
+                    str(self.tool_path),
+                    "-p",
+                    "sharkl5pro",
+                    "-k",
+                    str(self.overlay / "releasekey"),
+                    "-d",
+                    "-w",
+                    "-b",
+                    str(self.target_pac),
+                    "-t",
+                    str(self.base_pac),
+                    str(self.staging / "downgrade_wipe.zip"),
                 ),
             ),
             "wrong-tool": replace(spec, argv=(str(self.job_root / "toolchain" / "Guide.txt"), *spec.argv[1:])),

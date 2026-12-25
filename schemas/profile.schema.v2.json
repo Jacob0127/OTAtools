@@ -78,6 +78,7 @@
       "enum": ["x509_der_sha256", "x509_der_sha1"]
     },
     "signing_public_key_spki_sha256": { "$ref": "#/$defs/sha256" },
+    "signature_verifier": { "$ref": "#/$defs/signatureVerifier" },
     "blocked_operations": {
       "type": "object",
       "propertyNames": { "$ref": "#/$defs/operation" },
@@ -200,6 +201,12 @@
         "recorded_date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
         "evidence_job_root": { "$ref": "#/$defs/absolutePath" },
         "evidence_output_dir": { "$ref": "#/$defs/absolutePath" },
+        "immutable_evidence_job_roots": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/absolutePath" },
+          "description": "Every retained M0 evidence job root that a future fresh output_dir must not overlap."
+        },
         "operation_status": {
           "type": "object",
           "additionalProperties": false,
@@ -268,7 +275,60 @@
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/pathTemplate" }
+        },
+        "supporting_tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "target_files_from_pac": { "$ref": "#/$defs/supportingTool" },
+            "ota_from_target_files": { "$ref": "#/$defs/supportingTool" },
+            "add_img_to_target_files": { "$ref": "#/$defs/supportingTool" },
+            "avbtool": { "$ref": "#/$defs/supportingTool" },
+            "delta_generator": { "$ref": "#/$defs/supportingTool" },
+            "signapk_jar": { "$ref": "#/$defs/supportingTool" }
+          }
         }
+      }
+    },
+    "supportingTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relative_path", "sha256", "size_bytes"],
+      "properties": {
+        "relative_path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "size_bytes": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "signatureVerifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_document", "contract_sha256", "binary_basename",
+        "source_archive_path", "source_archive_sha256", "source_archive_size_bytes",
+        "archive_entry", "binary_sha256", "binary_size_bytes", "mode",
+        "argv_template", "required_markers", "optional_digest_pattern"
+      ],
+      "properties": {
+        "contract_document": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "contract_sha256": { "$ref": "#/$defs/sha256" },
+        "binary_basename": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" },
+        "source_archive_path": { "$ref": "#/$defs/absolutePath" },
+        "source_archive_sha256": { "$ref": "#/$defs/sha256" },
+        "source_archive_size_bytes": { "type": "integer", "minimum": 1 },
+        "archive_entry": { "type": "string", "minLength": 1 },
+        "binary_sha256": { "$ref": "#/$defs/sha256" },
+        "binary_size_bytes": { "type": "integer", "minimum": 1 },
+        "mode": { "const": "0700" },
+        "argv_template": {
+          "type": "array", "minItems": 3, "maxItems": 3,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "required_markers": {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "optional_digest_pattern": { "type": "string", "minLength": 1 }
       }
     }
   }

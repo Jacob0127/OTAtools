@@ -51,6 +51,7 @@ TRANSIENT_ENTRIES = (
     "home",
     "tmp",
     "cache",
+    "verifier",
     "cancel.requested",
     "heartbeat.json",
 )

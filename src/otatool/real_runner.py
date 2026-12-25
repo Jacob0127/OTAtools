@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import os
 import stat as stat_module
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from .errors import RuntimeAdapterError
 from .heartbeat import HeartbeatWriter
 from .job_store import force_rmtree
-from .profile import is_within, path_flavor
+from .models import Operation
+from .profile import ensure_verified_for_execution, is_within, path_flavor, runtime_authorized_root
 from .runner import ExecutionResult, ProcessSpec, SubprocessRunner
 
 ADAPTER_OWNED_ENTRIES = ("bin", "home", "tmp", "cache", "heartbeat.json")
-DEFAULT_MKTEMP_BINARY = "/usr/bin/mktemp"
+DEFAULT_MKTEMP_BINARY = "/bin/mktemp"
 DEFAULT_PRINCIPAL_EXECUTABLE = "build/make/tools/releasetools/ota_from_pac_files"
 
 MKTEMP_WRAPPER_TEMPLATE = """#!/bin/sh
@@ -60,6 +63,7 @@ class RealRunnerAdapter:
         inner: SubprocessRunner | None = None,
         heartbeat_interval: float = 2.0,
         enforce_linux_environment: bool | None = None,
+        allowed_operations: Iterable[Operation | str] | None = None,
     ) -> None:
         self.authorized_root = str(Path(authorized_root).expanduser().resolve(strict=False))
         self.expected_soc = expected_soc
@@ -70,6 +74,18 @@ class RealRunnerAdapter:
         self.mktemp_binary = mktemp_binary
         self.inner = inner or SubprocessRunner()
         self.heartbeat_interval = heartbeat_interval
+        if allowed_operations is None:
+            self.allowed_operations = frozenset({Operation.FULL, Operation.UPGRADE_DELTA})
+        else:
+            normalized_operations: set[Operation] = set()
+            for item in allowed_operations:
+                try:
+                    normalized_operations.add(item if isinstance(item, Operation) else Operation(item))
+                except ValueError as exc:
+                    raise ValueError(f"unsupported runner operation: {item!r}") from exc
+            if not normalized_operations:
+                raise ValueError("allowed_operations must not be empty")
+            self.allowed_operations = frozenset(normalized_operations)
         self.enforce_linux_environment = (
             os.name == "posix" if enforce_linux_environment is None else enforce_linux_environment
         )
@@ -86,16 +102,40 @@ class RealRunnerAdapter:
         toolchain_root: Path,
     ) -> tuple[Path, Path, Path]:
         argv = spec.argv
-        if isinstance(argv, (str, bytes)) or len(argv) not in (8, 10):
-            raise RuntimeAdapterError("real runner only accepts fixed full/upgrade_delta argv shapes")
+        if isinstance(argv, (str, bytes)) or len(argv) not in (8, 10, 11):
+            raise RuntimeAdapterError("real runner only accepts fixed four-operation argv shapes")
         if argv[1] != "-p" or argv[2] != self.expected_soc or argv[3] != "-k":
             raise RuntimeAdapterError("real runner argv does not match the verified common prefix")
-        if any(flag in argv for flag in ("-d", "-o", "-w", "-r", "-s", "-x")):
-            raise RuntimeAdapterError("destructive or extra flags are not enabled by the real runner adapter")
-        if len(argv) == 8 and argv[5] != "-t":
-            raise RuntimeAdapterError("full argv is missing fixed -t")
-        if len(argv) == 10 and (argv[5] != "-b" or argv[7] != "-t"):
-            raise RuntimeAdapterError("upgrade_delta argv is missing fixed -b/-t")
+        if any(flag in argv for flag in ("-w", "-r", "-s", "-x")):
+            raise RuntimeAdapterError("extra flags -w/-r/-s/-x are not enabled by the real runner adapter")
+        if len(argv) == 8:
+            if argv[5] != "-t" or any(flag in argv for flag in ("-d", "-o")):
+                raise RuntimeAdapterError("full argv must use fixed -t without downgrade flags")
+            operation = Operation.FULL
+        elif len(argv) == 10:
+            if argv[5] != "-b" or argv[7] != "-t" or any(flag in argv for flag in ("-d", "-o")):
+                raise RuntimeAdapterError("upgrade_delta argv must use fixed -b/-t without downgrade flags")
+            operation = Operation.UPGRADE_DELTA
+        else:
+            if argv[5] == "-d":
+                operation = Operation.DOWNGRADE_WIPE
+            elif argv[5] == "-o":
+                operation = Operation.DOWNGRADE_KEEP
+            else:
+                raise RuntimeAdapterError("downgrade argv must use boolean -d or -o at the fixed position")
+            if argv[6] != "-b" or argv[8] != "-t":
+                raise RuntimeAdapterError("downgrade argv must use fixed -b newer -t older")
+            downgrade_positions = [index for index, token in enumerate(argv) if token in {"-d", "-o"}]
+            if downgrade_positions != [5]:
+                raise RuntimeAdapterError("downgrade argv contains misplaced or conflicting -d/-o flags")
+
+        env_operation = spec.env.get("OTATOOL_OPERATION")
+        if env_operation != operation.value:
+            raise RuntimeAdapterError("OTATOOL_OPERATION does not match the fixed argv operation")
+        if operation not in self.allowed_operations:
+            raise RuntimeAdapterError(
+                f"operation {operation.value} is not enabled by this runner adapter profile"
+            )
 
         expected_tool = toolchain_root.joinpath(*PurePosixPath(self.principal_executable_relative).parts)
         try:
@@ -123,10 +163,12 @@ class RealRunnerAdapter:
                 raise RuntimeAdapterError("job-private key files must have mode 0600")
 
         input_values: list[Path] = []
-        target_text = argv[6] if len(argv) == 8 else argv[8]
-        input_values.append(Path(target_text))
-        if len(argv) == 10:
+        if operation is Operation.FULL:
             input_values.append(Path(argv[6]))
+        elif operation is Operation.UPGRADE_DELTA:
+            input_values.extend((Path(argv[6]), Path(argv[8])))
+        else:
+            input_values.extend((Path(argv[7]), Path(argv[9])))
         for input_path in input_values:
             if not input_path.is_absolute():
                 raise RuntimeAdapterError("package inputs must be absolute")
@@ -146,6 +188,29 @@ class RealRunnerAdapter:
         if os.path.lexists(str(staged_output)):
             raise RuntimeAdapterError("staged output path already exists")
         return expected_resolved, overlay_root, staged_output
+
+    @classmethod
+    def from_verified_profile(
+        cls,
+        profile: Any,
+        *,
+        authorized_root: str | os.PathLike[str] | None = None,
+        **kwargs: Any,
+    ) -> "RealRunnerAdapter":
+        """Binds the runner allowlist to a verified profile's exact supported operations."""
+
+        ensure_verified_for_execution(profile)
+        profile_root = runtime_authorized_root(profile)
+        if authorized_root is None:
+            if profile_root is None:
+                raise RuntimeAdapterError("verified profile has no runtime.authorized_root")
+            authorized_root = profile_root
+        return cls(
+            authorized_root=authorized_root,
+            expected_soc=profile.soc,
+            allowed_operations=profile.supported_operations,
+            **kwargs,
+        )
 
     @staticmethod
     def _cleanup_owned(job_root: Path) -> None:

@@ -141,25 +141,39 @@ class RealOtaValidatorTests(unittest.TestCase):
             certificate_service=FakeCertificateService(),
             signature_verifier=None,
         )
-        for operation in (Operation.FULL, Operation.UPGRADE_DELTA):
+        for operation in Operation:
             with self.subTest(operation=operation.value):
                 staged = self.staging / ("a17-" + operation.value + ".zip")
+                post_stamp = "20261126" if operation in (Operation.DOWNGRADE_WIPE, Operation.DOWNGRADE_KEEP) else "20261205"
                 overrides = {
                     "pre-device": "T1057",
                     "post-sdk-level": "37",
+                    "post-build-incremental": post_stamp,
                     "post-build": (
-                        "ALLDOCUBE/iPlay80/T1057:17/BP2A.250605.031.A3/20261205:user/release-keys"
+                        f"ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/{post_stamp}:user/release-keys"
                     ),
                 }
                 if operation is Operation.UPGRADE_DELTA:
                     overrides["pre-build"] = (
                         "ALLDOCUBE/iPlay80/T1057:17/BP2A.250605.031.A3/20261126:user/release-keys"
                     )
+                elif operation in (Operation.DOWNGRADE_WIPE, Operation.DOWNGRADE_KEEP):
+                    overrides["pre-build"] = (
+                        "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261205:user/release-keys"
+                    )
+                    overrides["pre-build-incremental"] = "20261205"
+                    overrides["ota-downgrade"] = "yes"
+                    if operation is Operation.DOWNGRADE_WIPE:
+                        overrides["ota-wipe"] = "yes"
+                properties_overrides = (
+                    {"POWERWASH": "1"} if operation is Operation.DOWNGRADE_WIPE else None
+                )
                 create_synthetic_ab_ota_zip(
                     staged,
                     operation.value,
                     certificate_bytes=self.cert_bytes,
                     metadata_overrides=overrides,
+                    properties_overrides=properties_overrides,
                 )
                 report = validator.validate(staged, operation, raise_on_invalid=False)
                 self.assertTrue(report.structure_valid)
@@ -171,6 +185,90 @@ class RealOtaValidatorTests(unittest.TestCase):
                 self.assertEqual(report.evidence["expected_otacert_sha1"], expected_sha1)
                 self.assertEqual(report.evidence["metadata"]["pre-device"], "T1057")
                 self.assertEqual(report.evidence["metadata"]["post-sdk-level"], "37")
+                if operation in (Operation.DOWNGRADE_WIPE, Operation.DOWNGRADE_KEEP):
+                    self.assertEqual(report.evidence["metadata"]["ota-downgrade"], "yes")
+                    if operation is Operation.DOWNGRADE_WIPE:
+                        self.assertEqual(report.evidence["metadata"]["ota-wipe"], "yes")
+                        self.assertEqual(report.evidence["payload_properties"]["POWERWASH"], "1")
+                    else:
+                        self.assertNotIn("ota-wipe", report.evidence["metadata"])
+                        self.assertNotIn("POWERWASH", report.evidence["payload_properties"])
+
+    def test_downgrade_wipe_and_keep_semantics_fail_closed_on_wrong_metadata(self) -> None:
+        expected_sha1 = hashlib.sha1(self.cert_bytes).hexdigest()
+        validator = RealOtaValidator(
+            expected_otacert_fingerprint=expected_sha1,
+            expected_otacert_fingerprint_algorithm="x509_der_sha1",
+            expected_device="T1057",
+            expected_sdk_level=37,
+            expected_android_release=17,
+            expected_build_type="user",
+            certificate_service=FakeCertificateService(),
+        )
+        base_metadata = {
+            "pre-device": "T1057",
+            "post-sdk-level": "37",
+            "pre-build": "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261205:user/release-keys",
+            "pre-build-incremental": "20261205",
+            "post-build": "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261126:user/release-keys",
+            "post-build-incremental": "20261126",
+            "ota-downgrade": "yes",
+        }
+        cases = [
+            (
+                "wipe-wrong-direction",
+                Operation.DOWNGRADE_WIPE,
+                {
+                    **base_metadata,
+                    "pre-build-incremental": "20261126",
+                    "post-build-incremental": "20261205",
+                    "ota-wipe": "yes",
+                },
+                {"POWERWASH": "1"},
+                "OTA_DOWNGRADE_METADATA_SEMANTIC_MISMATCH",
+            ),
+            (
+                "wipe-missing-wipe-metadata",
+                Operation.DOWNGRADE_WIPE,
+                base_metadata,
+                {"POWERWASH": "1"},
+                "OTA_DOWNGRADE_METADATA_SEMANTIC_MISMATCH",
+            ),
+            (
+                "wipe-missing-powerwash",
+                Operation.DOWNGRADE_WIPE,
+                {**base_metadata, "ota-wipe": "yes"},
+                None,
+                "OTA_DOWNGRADE_POWERWASH_SEMANTIC_MISMATCH",
+            ),
+            (
+                "keep-has-wipe-metadata",
+                Operation.DOWNGRADE_KEEP,
+                {**base_metadata, "ota-wipe": "yes"},
+                None,
+                "OTA_DOWNGRADE_METADATA_SEMANTIC_MISMATCH",
+            ),
+            (
+                "keep-has-powerwash",
+                Operation.DOWNGRADE_KEEP,
+                base_metadata,
+                {"POWERWASH": "1"},
+                "OTA_DOWNGRADE_POWERWASH_SEMANTIC_MISMATCH",
+            ),
+        ]
+        for name, operation, metadata, properties, reason in cases:
+            with self.subTest(name=name):
+                staged = self.staging / f"{name}.zip"
+                create_synthetic_ab_ota_zip(
+                    staged,
+                    operation.value,
+                    certificate_bytes=self.cert_bytes,
+                    metadata_overrides=metadata,
+                    properties_overrides=properties,
+                )
+                with self.assertRaises(ArtifactValidationError) as context:
+                    validator.validate(staged, operation)
+                self.assertEqual(context.exception.details["reason"], reason)
 
     def test_failed_external_signature_does_not_invalidate_structure_but_fails_artifact(self) -> None:
         staged = self.staging / "full.zip"
@@ -268,6 +366,46 @@ class RealOtaValidatorTests(unittest.TestCase):
         self.assertEqual(result.evidence["archive_sha256"], hashlib.sha256(staged.read_bytes()).hexdigest())
         self.assertEqual(result.evidence["stdout_sha256"], hashlib.sha256(output).hexdigest())
         self.assertNotIn("stdout", result.evidence)
+
+        digest = "ab" * 32
+        exact_runner = FakeCommandRunner(
+            returncode=0,
+            stdout=(
+                "Whole package signature VERIFIED\n"
+                "Payload signatures VERIFIED\n"
+                f"Digest: {digest}\n"
+            ).encode("ascii"),
+        )
+        exact = ConfiguredExternalSignatureVerifier(
+            binary_path=binary,
+            binary_sha256=binary_sha,
+            argv_template=[str(binary), "{public_certificate_path}", "{ota_archive_path}"],
+            runner=exact_runner,
+        ).verify(staged, self.certificate_path)
+        self.assertTrue(exact.verified)
+        self.assertEqual(exact.evidence["signed_data_sha256_digest"], digest)
+        self.assertEqual(
+            exact_runner.calls[0][0],
+            [str(binary), str(self.certificate_path), str(staged)],
+        )
+        self.assertNotIn("Payload signatures VERIFIED", exact.evidence)
+
+        substring_runner = FakeCommandRunner(
+            returncode=0,
+            stdout=(
+                "prefix Whole package signature VERIFIED\n"
+                "Whole package signature VERIFIED suffix\n"
+                "Payload signatures VERIFIED\n"
+            ).encode("ascii"),
+        )
+        substring = ConfiguredExternalSignatureVerifier(
+            binary_path=binary,
+            binary_sha256=binary_sha,
+            argv_template=[str(binary), "{public_certificate_path}", "{ota_archive_path}"],
+            runner=substring_runner,
+        ).verify(staged, self.certificate_path)
+        self.assertFalse(substring.verified)
+        self.assertEqual(substring.status, "failed")
 
         failed_runner = FakeCommandRunner(returncode=1, stdout=b"Whole package signature VERIFIED\n", stderr=b"private-looking-error")
         failed = ConfiguredExternalSignatureVerifier(

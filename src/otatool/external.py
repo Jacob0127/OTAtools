@@ -9,7 +9,7 @@ import stat as stat_module
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
+from typing import Mapping, Sequence
 
 from .errors import KeyPairingError
 
@@ -30,6 +30,8 @@ class ExternalCommandRunner:
         *,
         input_bytes: bytes | None = None,
         timeout: float | None = None,
+        cwd: str | os.PathLike[str] | None = None,
+        env: Mapping[str, str] | None = None,
     ) -> CommandOutput:
         if isinstance(argv, (str, bytes)) or not isinstance(argv, Sequence) or not argv:
             raise ValueError("external command argv must be a non-empty sequence")
@@ -43,6 +45,8 @@ class ExternalCommandRunner:
             stderr=subprocess.PIPE,
             timeout=timeout,
             check=False,
+            cwd=None if cwd is None else str(cwd),
+            env=None if env is None else dict(env),
         )
         return CommandOutput(completed.returncode, completed.stdout, completed.stderr)
 

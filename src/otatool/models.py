@@ -65,6 +65,20 @@ class ExecutableProfile:
 
 
 @dataclass(frozen=True)
+class SupportingToolProfile:
+    relative_path: str
+    sha256: str
+    size_bytes: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "relative_path": self.relative_path,
+            "sha256": self.sha256,
+            "size_bytes": self.size_bytes,
+        }
+
+
+@dataclass(frozen=True)
 class ToolchainProfile:
     toolchain_version: int
     tools_dir: str
@@ -74,6 +88,7 @@ class ToolchainProfile:
     outputs: dict[Operation, str]
     write_dirs: tuple[str, ...]
     source_kind: str | None = None
+    supporting_tools: dict[str, SupportingToolProfile] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         result: dict[str, Any] = {
@@ -87,6 +102,10 @@ class ToolchainProfile:
         }
         if self.source_kind is not None:
             result["source_kind"] = self.source_kind
+        if self.supporting_tools:
+            result["supporting_tools"] = {
+                name: tool.to_dict() for name, tool in sorted(self.supporting_tools.items())
+            }
         return result
 
 
@@ -113,6 +132,7 @@ class ProjectProfile:
     signing_certificate_fingerprint: str | None = None
     signing_certificate_fingerprint_algorithm: str | None = None
     signing_public_key_spki_sha256: str | None = None
+    signature_verifier: dict[str, Any] | None = None
     runtime: dict[str, Any] = field(default_factory=dict)
     evidence: dict[str, Any] = field(default_factory=dict)
     project_facts: dict[str, Any] = field(default_factory=dict)
@@ -148,6 +168,8 @@ class ProjectProfile:
                 result["signing_certificate_fingerprint_algorithm"] = self.signing_certificate_fingerprint_algorithm
             if self.signing_public_key_spki_sha256 is not None:
                 result["signing_public_key_spki_sha256"] = self.signing_public_key_spki_sha256
+            if self.signature_verifier is not None:
+                result["signature_verifier"] = copy.deepcopy(self.signature_verifier)
             result["runtime"] = copy.deepcopy(self.runtime)
             result["evidence"] = copy.deepcopy(self.evidence)
             if self.project_facts:

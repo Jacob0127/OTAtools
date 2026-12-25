@@ -13,20 +13,15 @@
   "min_free_bytes": null,
   "supported_operations": [
     "full",
-    "upgrade_delta"
+    "upgrade_delta",
+    "downgrade_wipe",
+    "downgrade_keep"
   ],
   "verified": true,
   "signing_certificate_fingerprint": "0ec634d05b04ac103e1b7b13513c4949408f4b2f",
   "signing_certificate_fingerprint_algorithm": "x509_der_sha1",
   "signing_public_key_spki_sha256": "cdc3a3fa84e8f8b559dc2ea66bccc2c7855ef3e922cf1f29d528dae94f52b5af",
-  "blocked_operations": {
-    "downgrade_wipe": [
-      "M0 did not execute clear-data downgrade (-d/-w); downgrade_wipe argv and behavior remain unverified."
-    ],
-    "downgrade_keep": [
-      "M0 did not execute keep-data downgrade (-o); downgrade_keep argv and behavior remain unverified."
-    ]
-  },
+  "blocked_operations": {},
   "project_facts": {
     "logical_project": "4_sprd17",
     "target_project": "j53_d3ef_t610_hd_800_1280_kubi_t1057",
@@ -41,6 +36,28 @@
     "android_release": "17",
     "sdk": "37"
   },
+  "signature_verifier": {
+    "contract_document": "docs/profiles/a17_ota_signature_verification_contract.json",
+    "contract_sha256": "85602af176b0997bd0ab02b090201e1e10489c3142177ca225a9907f6410aa4d",
+    "binary_basename": "check_ota_package_signature",
+    "source_archive_path": "/work/work1/xiaowei/4_sprd17/VND/out_merge/android_others_artifacts/ussi_arm64_full_64only-unisoc_release-userdebug-gms/split_build_otatools.zip",
+    "source_archive_sha256": "fcab5332714fa8aa51d8b731d55a04469ee738bb268594bc03152066d5540c1d",
+    "source_archive_size_bytes": 744032684,
+    "archive_entry": "bin/check_ota_package_signature",
+    "binary_sha256": "91a3b81abfe2702d9a938613d833fdbb7caadcaf4b3b0c039653e1d391b8d893",
+    "binary_size_bytes": 24719502,
+    "mode": "0700",
+    "argv_template": [
+      "{job_root}/verifier/check_ota_package_signature",
+      "{public_certificate_path}",
+      "{ota_archive_path}"
+    ],
+    "required_markers": [
+      "^Whole package signature VERIFIED$",
+      "^Payload signatures VERIFIED$"
+    ],
+    "optional_digest_pattern": "^Digest: ([0-9a-f]{64})$"
+  },
   "runtime": {
     "host": "androidserver",
     "platform": "linux",
@@ -51,83 +68,102 @@
   },
   "evidence": {
     "branch": "work/ota-m0-real-chain",
-    "commit": "a2802f3e442bdc22d06a9dbbd1fc002730fc7cb5",
+    "commit": "c884a7dbbe9cc31dc9d6256672ced0870278a6fc",
     "document": "docs/profiles/a17_t1057_verified.json",
     "supporting_documents": [
       "docs/profiles/a17_t1057_verified.md",
-      "docs/evidence/2026-12-25-a17-t1057-real-chain.md"
+      "docs/evidence/2026-12-25-a17-t1057-real-chain.md",
+      "docs/evidence/2026-12-25-a17-t1057-downgrade.md",
+      "docs/evidence/2026-12-25-m3-signature-verifier-and-python-inventory.md",
+      "docs/profiles/a17_ota_signature_verification_contract.json"
     ],
-    "handoff_json_sha256": "794f4f863fa773e98edcc5800c54726591d0a8b73e669f7b542870dd13169a21",
+    "handoff_json_sha256": "5929894132e02a8fb44025e5e393bfb6af92b1b884033cce0d3bceb499e87193",
     "recorded_date": "2026-12-25",
     "evidence_job_root": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057",
     "evidence_output_dir": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/out",
+    "immutable_evidence_job_roots": [
+      "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057",
+      "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326"
+    ],
     "operation_status": {
       "full": {
         "status": "verified",
         "evidence": [
-          "work/ota-m0-real-chain@a2802f3e442bdc22d06a9dbbd1fc002730fc7cb5: real A17 T1057 full from V02 rc=0 in 233.86s with fixed -p sharkl5pro -k releasekey -t V02 <output>",
-          "same handoff: 4,032,995,401-byte AB full, 6 entries, ZIP/CRC and payload_properties PASS, whole-package and payload signatures VERIFIED"
+          "work/ota-m0-real-chain@c884a7dbbe9cc31dc9d6256672ced0870278a6fc: real A17 T1057 full from V02_20261205 rc=0 in 233.86s with fixed -p sharkl5pro -k releasekey -t V02 <output>",
+          "same M0 evidence: 4,032,995,401-byte AB full, 6 entries, ZIP/CRC PASS, whole-package and payload signatures VERIFIED, digest 44f8d1ea97ef0680f1faf5d5d0cfe497922028e40e61ff446812c37ffec0307d"
         ],
         "blockers": []
       },
       "upgrade_delta": {
         "status": "verified",
         "evidence": [
-          "work/ota-m0-real-chain@a2802f3e442bdc22d06a9dbbd1fc002730fc7cb5: real A17 T1057 V01_20261126->V02_20261205 delta rc=0 in 251.53s with fixed -p sharkl5pro -k releasekey -b V01 -t V02 <output>",
-          "same handoff: 102,348,959-byte AB delta, 6 entries, ZIP/CRC and payload_properties PASS, whole-package and payload signatures VERIFIED"
+          "work/ota-m0-real-chain@c884a7dbbe9cc31dc9d6256672ced0870278a6fc: real A17 T1057 V01_20261126->V02_20261205 upgrade_delta rc=0 in 251.53s with fixed -p sharkl5pro -k releasekey -b V01 -t V02 <output>",
+          "same M0 evidence: 102,348,959-byte AB delta, 6 entries, ZIP/CRC PASS, whole-package and payload signatures VERIFIED, digest ac82cc8bb776795ab1c0eeec0452d917032f3d0c78ac2f354cfa8ad3098c5e1b"
         ],
         "blockers": []
       },
       "downgrade_wipe": {
-        "status": "blocked",
-        "evidence": [],
-        "blockers": [
-          "M0 did not execute clear-data downgrade (-d/-w); downgrade_wipe argv and behavior remain unverified."
-        ]
+        "status": "verified",
+        "evidence": [
+          "work/ota-m0-real-chain@c884a7dbbe9cc31dc9d6256672ced0870278a6fc: real A17 downgrade_wipe V02_20261205->V01_20261126 rc=0 in 275.37s with fixed -p sharkl5pro -k releasekey -d -b V02 -t V01 <output>; -d maps --downgrade",
+          "M0 downgrade job a17-downgrade-20261225-200326: 96,316,004-byte AB output SHA-256 a4ce8952952fa84c1da8e96ed7c7bdffaa470a92606e44edfaa982a9d010f5b0; unzip rc=0; metadata ota-downgrade=yes and ota-wipe=yes; POWERWASH=1; signatures VERIFIED digest 3b885c1e87781ceec4f908557cacb8b9039fbb8039f072ed33c1c4f47ac05eeb"
+        ],
+        "blockers": []
       },
       "downgrade_keep": {
-        "status": "blocked",
-        "evidence": [],
-        "blockers": [
-          "M0 did not execute keep-data downgrade (-o); downgrade_keep argv and behavior remain unverified."
-        ]
+        "status": "verified",
+        "evidence": [
+          "work/ota-m0-real-chain@c884a7dbbe9cc31dc9d6256672ced0870278a6fc: real A17 downgrade_keep V02_20261205->V01_20261126 rc=0 in 278.07s with fixed -p sharkl5pro -k releasekey -o -b V02 -t V01 <output>; -o maps --override_timestamp",
+          "M0 downgrade job a17-downgrade-20261225-200326: 96,315,977-byte AB output SHA-256 c2f7a9579b9eeb9b9fa2d9c2ac6d040ff9fa9976d18043406887b8bdefde3523; unzip rc=0; metadata ota-downgrade=yes with no ota-wipe field and no POWERWASH; signatures VERIFIED digest e9010eb30c83915ee8d6cbd2c7a52d700f08745dc2ccae95cbff72fe53b8922b"
+        ],
+        "blockers": []
       }
     },
     "unverified_fields": [
       {
         "field": "sys_dir",
         "status": "unverified",
-        "reason": "The A17 handoff does not verify an M1 sys_dir; the real run used prebuilt tools and read-only PAC inputs."
+        "reason": "The A17 M0 handoffs do not verify an M1 sys_dir; real runs used prebuilt tools and read-only PAC inputs."
       },
       {
         "field": "out_dir",
         "status": "unverified",
-        "reason": "The retained A17 job output directory is immutable evidence and must not be reused as a writable out_dir; a fresh authorized output_dir is required at plan or run time."
+        "reason": "Both retained A17 job output trees are immutable evidence and must not be reused as writable out_dir; plan/run requires a fresh authorized output_dir."
       },
       {
         "field": "jobs",
         "status": "unverified",
-        "reason": "The successful A17 ota_from_pac_files commands did not expose or consume an independent jobs setting."
+        "reason": "The successful A17 runs did not expose or consume an independent jobs setting."
       },
       {
         "field": "min_free_bytes",
         "status": "unverified",
-        "reason": "No M1 minimum-free-space threshold was verified for the A17 run."
-      },
-      {
-        "field": "toolchain.supporting_tools.delta_generator.sha256",
-        "status": "unverified",
-        "reason": "delta_generator was executed but its standalone binary hash was not recorded before job tool-copy cleanup."
+        "reason": "No M1 minimum-free-space threshold was verified for the A17 runs."
       },
       {
         "field": "device_flash_or_install",
         "status": "unverified",
-        "reason": "A17 real full/delta package generation was verified, but no device flash or installation was performed."
+        "reason": "No T1057 device flash, install, rollback or post-flash acceptance was performed."
+      },
+      {
+        "field": "device_wipe_keep_behavior",
+        "status": "unverified",
+        "reason": "Wipe and keep packages were verified structurally, semantically and by signature, but actual on-device data wipe or retention behavior was not tested."
+      },
+      {
+        "field": "runtime.python311",
+        "status": "unverified",
+        "reason": "Targeted 226 inventory found only system Python 3.6.9 and no Python 3.11+; deployment or a managed interpreter requires separate owner approval, and code still requires 3.11+."
+      },
+      {
+        "field": "signature_verifier.historical_cwd_env",
+        "status": "unverified",
+        "reason": "Raw retained verifier logs did not capture a complete cwd/env snapshot; contract values are future-run requirements."
       },
       {
         "field": "lunch",
         "status": "observed_only",
-        "reason": "Value comes from existing jzhk config/split-build logs; sourced=false and source envsetup/lunch were not executed."
+        "reason": "Value comes from existing jzhk config/split-build logs; sourced=false and source envsetup, lunch, make or clean were not executed."
       },
       {
         "field": "source_project",
@@ -138,11 +174,16 @@
     "residual_blockers": [
       "PAC_BUILD_VARIANT_DIFF: project metadata build_variant=userdebug while selected non-test T1057 PACs are user/release-keys with the same release key.",
       "SOURCE_LUNCH_MAKE_NOT_EXECUTED: sourced=false; source envsetup, lunch, make and clean were not run.",
-      "DEVICE_INSTALL_UNVERIFIED: no T1057 device flash, install or acceptance was performed.",
-      "EVIDENCE_OUTPUT_IMMUTABLE: retained A17 job and its two output ZIPs are evidence-only and must not be overwritten or reused as out_dir.",
+      "DEVICE_FLASH_INSTALL_UNVERIFIED: no T1057 device flash, install or post-flash acceptance was performed.",
+      "DEVICE_WIPE_KEEP_BEHAVIOR_UNVERIFIED: generated packages satisfy verified metadata semantics, but on-device wipe/keep behavior remains unverified.",
+      "EVIDENCE_OUTPUT_IMMUTABLE: both retained A17 job roots and their outputs are evidence-only and must not be overwritten or reused as out_dir.",
       "PREBUILT_DIRECTORY_ONLY: no verified ordinary A17 tools_archive exists; the expanded prebuilt A17 OTAtools directory is modeled with source_kind=prebuilt_directory.",
-      "REFERENCE_DIFF_BYTES_DIFFER: generated A17 diff SHA-256 differs from the read-only reference update_T1057_V01toV02.zip; no byte-equality claim is made.",
-      "DELTA_GENERATOR_HASH_UNVERIFIED: delta_generator was executed by the A17 runs but its standalone SHA-256 was not recorded before cleanup."
+      "REFERENCE_DIFF_BYTES_DIFFER: generated A17 upgrade_delta SHA-256 differs from the read-only reference update_T1057_V01toV02.zip; no byte-equality claim is made.",
+      "PYTHON_311_RUNTIME_UNAVAILABLE: targeted 226 inventory found only Python 3.6.9; deploying or providing an approved Python 3.11+ interpreter remains a blocker and does not relax the 3.11+ requirement.",
+      "SIGNATURE_VERIFIER_CONTEXT_RETROACTIVE: historical raw verifier logs did not capture complete cwd/env; the signature contract records future-run context separately.",
+      "CERT_FINGERPRINT_LABEL_DISCREPANCY: updated M0/M3 fields label embedded otacert as SHA-256 but the A17 public value is 40-hex; profile pins explicit x509_der_sha1 and separate SPKI SHA-256, and 226 must verify the actual public digest output.",
+      "M0_PROFILE_HANDOFF_HASH_DISCREPANCY: M0 markdown reports 42,400 bytes/SHA e815df87 for a17_t1057_verified.json but the actual c884a7d Git blob is 41,548 bytes/SHA 59298941; schema evidence pins the actual consumed Git blob hash.",
+      "AVB_DEVICE_TRUST_CHAIN_UNVERIFIED: embedded image AVB keys are a separate signing domain and device trust-chain acceptance was not tested."
     ]
   },
   "toolchain": {
@@ -153,11 +194,45 @@
       "path": "{tools_dir}/build/make/tools/releasetools/ota_from_pac_files",
       "sha256": "cc775e37c07c57f9f33bb5dced6a43b10ff8ee7e5bdb23d8fbbc440d698f53ca"
     },
+    "supporting_tools": {
+      "target_files_from_pac": {
+        "relative_path": "build/make/tools/releasetools/target_files_from_pac",
+        "sha256": "d43d09b5e92f83d8e7a367df2144d2b4447b9d0122c2d59a698d0c49ed5901cc",
+        "size_bytes": 37778
+      },
+      "ota_from_target_files": {
+        "relative_path": "out/host/linux-x86/bin/ota_from_target_files",
+        "sha256": "142ec52db431f9f13f1eabd4277acf6c5d0156553ea92b5e1d67b6edfa888ab8",
+        "size_bytes": 25155452
+      },
+      "add_img_to_target_files": {
+        "relative_path": "out/host/linux-x86/bin/add_img_to_target_files",
+        "sha256": "7c08bb01289c3bfc385d816ea669db3f3ae9f17ed2d0b9b63be7989d6587dbc7",
+        "size_bytes": 25197009
+      },
+      "avbtool": {
+        "relative_path": "out/host/linux-x86/bin/avbtool",
+        "sha256": "e32e02591c36e4c2871578c3f57f377766b1366f84e6197b4cfb7f34c63fa6d5",
+        "size_bytes": 22921531
+      },
+      "delta_generator": {
+        "relative_path": "out/host/linux-x86/bin/delta_generator",
+        "sha256": "57795eada654ef666792842b123f4223a5c47a69ca969457ff56542c8df83708",
+        "size_bytes": 14403456
+      },
+      "signapk_jar": {
+        "relative_path": "out/host/linux-x86/framework/signapk.jar",
+        "sha256": "8a7b18420178ca25fa50ddda72a7866999ca1d26f8b3191667f33f1bf8ad1913",
+        "size_bytes": 3406406
+      }
+    },
     "cwd": "{tools_dir}",
     "key_prefix": "releasekey",
     "outputs": {
       "full": "{out_dir}/full_T1057_V02_20261205.zip",
-      "upgrade_delta": "{out_dir}/diff_T1057_V01toV02.zip"
+      "upgrade_delta": "{out_dir}/diff_T1057_V01toV02.zip",
+      "downgrade_wipe": "{out_dir}/downgrade_wipe_T1057_V02toV01.zip",
+      "downgrade_keep": "{out_dir}/downgrade_keep_T1057_V02toV01.zip"
     },
     "write_dirs": [
       "{out_dir}"

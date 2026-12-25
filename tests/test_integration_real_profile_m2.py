@@ -89,6 +89,8 @@ class VirtualFakeRunner:
             "diff_T817_V03toV04.zip",
             "full_T1057_V02_20261205.zip",
             "diff_T1057_V01toV02.zip",
+            "downgrade_wipe_T1057_V02toV01.zip",
+            "downgrade_keep_T1057_V02toV01.zip",
         }:
             raise RuntimeError(f"unexpected staged output name: {path.name}")
 

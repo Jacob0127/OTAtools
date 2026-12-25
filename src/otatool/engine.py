@@ -117,7 +117,7 @@ class JobEngine:
                 errors.append(f"key injector cleanup: {type(exc).__name__}: {exc}")
         removed, cleanup_errors = cleanup_transient_entries(self.store.job_directory(job_id))
         errors.extend(cleanup_errors)
-        for name in ("toolchain", "private", "work", "staging", "cancel.requested"):
+        for name in ("toolchain", "private", "work", "staging", "verifier", "cancel.requested"):
             if os.path.lexists(str(self.store.job_directory(job_id) / name)):
                 errors.append(f"transient entry remains: {name}")
         return CleanupRecord(

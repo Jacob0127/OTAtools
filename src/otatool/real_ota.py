@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import stat as stat_module
 import zipfile
 from dataclasses import dataclass
@@ -37,6 +38,11 @@ SIGNATURE_MARKERS = (
     "Whole package signature VERIFIED",
     "Payload signatures VERIFIED",
 )
+SIGNATURE_MARKER_PATTERNS = (
+    r"^Whole package signature VERIFIED$",
+    r"^Payload signatures VERIFIED$",
+)
+OPTIONAL_DIGEST_PATTERN = r"^Digest: ([0-9a-f]{64})$"
 
 
 def _sha256_file(path: Path) -> str:
@@ -64,10 +70,13 @@ class ConfiguredExternalSignatureVerifier:
         binary_path: str | os.PathLike[str],
         binary_sha256: str,
         argv_template: Sequence[str],
-        required_markers: Sequence[str] = SIGNATURE_MARKERS,
+        required_markers: Sequence[str] = SIGNATURE_MARKER_PATTERNS,
+        optional_digest_pattern: str | None = OPTIONAL_DIGEST_PATTERN,
         runner: ExternalCommandRunner | None = None,
         timeout: float = 180.0,
         require_binary: bool = True,
+        cwd: str | os.PathLike[str] | None = None,
+        env: dict[str, str] | None = None,
     ) -> None:
         if isinstance(argv_template, (str, bytes)) or not argv_template:
             raise ValueError("signature verifier argv_template must be a non-empty sequence")
@@ -75,12 +84,25 @@ class ConfiguredExternalSignatureVerifier:
         self.binary_sha256 = normalize_certificate_fingerprint(binary_sha256)
         self.argv_template = tuple(argv_template)
         self.required_markers = tuple(required_markers)
+        self._marker_patterns = tuple(re.compile(pattern) for pattern in self.required_markers)
+        self._digest_pattern = (
+            re.compile(optional_digest_pattern) if optional_digest_pattern is not None else None
+        )
+        if self._digest_pattern is not None and self._digest_pattern.groups != 1:
+            raise ValueError("optional_digest_pattern must contain exactly one capture group")
         self.runner = runner or ExternalCommandRunner()
         self.timeout = timeout
+        self.cwd = None if cwd is None else str(cwd)
+        self.env = None if env is None else dict(env)
         if require_binary:
             self._check_binary()
         for token in self.argv_template:
-            stripped = token.replace("{archive}", "").replace("{public_certificate}", "")
+            stripped = (
+                token.replace("{archive}", "")
+                .replace("{public_certificate}", "")
+                .replace("{ota_archive_path}", "")
+                .replace("{public_certificate_path}", "")
+            )
             if "{" in stripped or "}" in stripped:
                 raise ValueError("signature verifier argv template contains an unsupported placeholder")
 
@@ -113,7 +135,12 @@ class ConfiguredExternalSignatureVerifier:
         certificate = Path(public_certificate_path)
         archive_hash = _sha256_file(archive)
         cert_hash = _sha256_file(certificate)
-        replacements = {"{archive}": str(archive), "{public_certificate}": str(certificate)}
+        replacements = {
+            "{archive}": str(archive),
+            "{public_certificate}": str(certificate),
+            "{ota_archive_path}": str(archive),
+            "{public_certificate_path}": str(certificate),
+        }
         argv: list[str] = []
         for token in self.argv_template:
             expanded = token
@@ -123,7 +150,12 @@ class ConfiguredExternalSignatureVerifier:
         if not argv or argv[0] != binary:
             raise ExternalVerifierUnavailableError("signature verifier argv_template must begin with binary_path")
         try:
-            output = self.runner.run(argv, timeout=self.timeout)
+            run_kwargs: dict[str, Any] = {"timeout": self.timeout}
+            if self.cwd is not None:
+                run_kwargs["cwd"] = self.cwd
+            if self.env is not None:
+                run_kwargs["env"] = self.env
+            output = self.runner.run(argv, **run_kwargs)
         except Exception as exc:
             return SignatureVerificationResult(
                 verified=False,
@@ -138,11 +170,32 @@ class ConfiguredExternalSignatureVerifier:
                     "archive_sha256": archive_hash,
                     "public_certificate_path": str(certificate),
                     "public_certificate_file_sha256": cert_hash,
+                    "working_directory": self.cwd,
+                    "environment_names": sorted(self.env) if self.env is not None else [],
                 },
             )
         text = output.stdout.decode("utf-8", errors="replace")
-        matched = tuple(marker for marker in self.required_markers if marker in text)
-        verified = output.returncode == 0 and len(matched) == len(self.required_markers)
+        lines = text.splitlines()
+        matched_lines: list[str] = []
+        for pattern in self._marker_patterns:
+            for line in lines:
+                if pattern.fullmatch(line) is not None:
+                    matched_lines.append(line)
+                    break
+        matched = tuple(matched_lines)
+        digests: list[str] = []
+        if self._digest_pattern is not None:
+            for line in lines:
+                digest_match = self._digest_pattern.fullmatch(line)
+                if digest_match is not None:
+                    digests.append(digest_match.group(1))
+        digest_consistent = len(set(digests)) <= 1
+        signed_data_digest = digests[0] if digests and digest_consistent else None
+        verified = (
+            output.returncode == 0
+            and len(matched) == len(self.required_markers)
+            and digest_consistent
+        )
         evidence = {
             "verifier_binary": binary,
             "verifier_binary_sha256": actual_binary_hash,
@@ -155,7 +208,11 @@ class ConfiguredExternalSignatureVerifier:
             "matched_markers": list(matched),
             "stdout_sha256": hashlib.sha256(output.stdout).hexdigest(),
             "stderr_sha256": hashlib.sha256(output.stderr).hexdigest(),
+            "working_directory": self.cwd,
+            "environment_names": sorted(self.env) if self.env is not None else [],
         }
+        if signed_data_digest is not None:
+            evidence["signed_data_sha256_digest"] = signed_data_digest
         return SignatureVerificationResult(
             verified=verified,
             status="verified" if verified else "failed",
@@ -264,11 +321,6 @@ class RealOtaValidator:
         raise_on_invalid: bool = True,
     ) -> ArtifactValidationReport:
         expected_operation = operation if isinstance(operation, Operation) else Operation(operation)
-        if expected_operation not in (Operation.FULL, Operation.UPGRADE_DELTA):
-            raise ArtifactValidationError(
-                "RealOtaValidator only validates M0-evidenced A16 full/upgrade_delta outputs",
-                details={"operation": expected_operation.value},
-            )
         path = Path(staged_path)
         try:
             info = os.lstat(str(path))
@@ -368,7 +420,11 @@ class RealOtaValidator:
                                     and bool(metadata.get("post-build-incremental"))
                                     and bool(metadata.get("post-security-patch-level"))
                                 )
-                                if expected_operation is Operation.UPGRADE_DELTA:
+                                if expected_operation in (
+                                    Operation.UPGRADE_DELTA,
+                                    Operation.DOWNGRADE_WIPE,
+                                    Operation.DOWNGRADE_KEEP,
+                                ):
                                     metadata_fields_ok = metadata_fields_ok and bool(metadata.get("pre-build")) and bool(metadata.get("pre-build-incremental"))
                                 if not metadata_fields_ok:
                                     structure_reason = "OTA_METADATA_FIELDS_INVALID"
@@ -395,41 +451,89 @@ class RealOtaValidator:
                                             checks.append(_check("metadata.build", False, structure_reason, "build metadata does not match expected device/release/build-type"))
                                         else:
                                             checks.append(_check("metadata.build", True, "OTA_BUILD_METADATA_OK", "build metadata matches expected device/release/build-type"))
-                                            required_payload_keys = ("FILE_SIZE", "METADATA_SIZE", "FILE_HASH", "METADATA_HASH")
-                                            props_ok = all(payload_properties.get(key) for key in required_payload_keys)
-                                            if props_ok:
-                                                try:
-                                                    props_ok = int(payload_properties["FILE_SIZE"]) > 0 and int(payload_properties["METADATA_SIZE"]) > 0
-                                                except ValueError:
-                                                    props_ok = False
-                                            if not props_ok:
-                                                structure_reason = "OTA_PAYLOAD_PROPERTIES_INVALID"
-                                                checks.append(_check("payload_properties.fields", False, structure_reason, "payload_properties.txt is missing valid size/hash fields"))
+                                            downgrade_metadata_ok = True
+                                            if expected_operation is Operation.DOWNGRADE_WIPE:
+                                                pre_incremental = metadata.get("pre-build-incremental", "")
+                                                post_incremental = metadata.get("post-build-incremental", "")
+                                                direction_ok = (
+                                                    len(pre_incremental) == 8
+                                                    and len(post_incremental) == 8
+                                                    and pre_incremental.isdigit()
+                                                    and post_incremental.isdigit()
+                                                    and int(post_incremental) < int(pre_incremental)
+                                                )
+                                                downgrade_metadata_ok = (
+                                                    direction_ok
+                                                    and metadata.get("ota-downgrade") == "yes"
+                                                    and metadata.get("ota-wipe") == "yes"
+                                                )
+                                            elif expected_operation is Operation.DOWNGRADE_KEEP:
+                                                pre_incremental = metadata.get("pre-build-incremental", "")
+                                                post_incremental = metadata.get("post-build-incremental", "")
+                                                direction_ok = (
+                                                    len(pre_incremental) == 8
+                                                    and len(post_incremental) == 8
+                                                    and pre_incremental.isdigit()
+                                                    and post_incremental.isdigit()
+                                                    and int(post_incremental) < int(pre_incremental)
+                                                )
+                                                downgrade_metadata_ok = (
+                                                    direction_ok
+                                                    and metadata.get("ota-downgrade") == "yes"
+                                                    and "ota-wipe" not in metadata
+                                                )
+                                            if not downgrade_metadata_ok:
+                                                structure_reason = "OTA_DOWNGRADE_METADATA_SEMANTIC_MISMATCH"
+                                                checks.append(_check("metadata.downgrade", False, structure_reason, "downgrade metadata does not match the requested wipe/keep semantics"))
                                             else:
-                                                checks.append(_check("payload_properties.fields", True, "OTA_PAYLOAD_PROPERTIES_OK", "payload properties size/hash fields are present"))
-                                                try:
-                                                    if self.expected_otacert_fingerprint_algorithm == "x509_der_sha1":
-                                                        actual_otacert_fp = self.certificate_service.certificate_fingerprint(
-                                                            otacert_bytes,
-                                                            algorithm="x509_der_sha1",
-                                                        )
-                                                    else:
-                                                        actual_otacert_fp = self.certificate_service.certificate_fingerprint(otacert_bytes)
-                                                except OtaToolError as exc:
-                                                    structure_reason = exc.code
-                                                    checks.append(_check("otacert.fingerprint", False, structure_reason, "embedded public certificate could not be fingerprinted"))
+                                                if expected_operation in (Operation.DOWNGRADE_WIPE, Operation.DOWNGRADE_KEEP):
+                                                    checks.append(_check("metadata.downgrade", True, "OTA_DOWNGRADE_METADATA_OK", "downgrade metadata matches the requested product semantics"))
+                                                required_payload_keys = ("FILE_SIZE", "METADATA_SIZE", "FILE_HASH", "METADATA_HASH")
+                                                props_ok = all(payload_properties.get(key) for key in required_payload_keys)
+                                                if props_ok:
+                                                    try:
+                                                        props_ok = int(payload_properties["FILE_SIZE"]) > 0 and int(payload_properties["METADATA_SIZE"]) > 0
+                                                    except ValueError:
+                                                        props_ok = False
+                                                if not props_ok:
+                                                    structure_reason = "OTA_PAYLOAD_PROPERTIES_INVALID"
+                                                    checks.append(_check("payload_properties.fields", False, structure_reason, "payload_properties.txt is missing valid size/hash fields"))
                                                 else:
-                                                    if actual_otacert_fp == self.expected_otacert_fingerprint:
-                                                        algorithm_label = (
-                                                            "SHA-1"
-                                                            if self.expected_otacert_fingerprint_algorithm == "x509_der_sha1"
-                                                            else "SHA-256"
-                                                        )
-                                                        checks.append(_check("otacert.fingerprint", True, "OTA_OTACERT_FINGERPRINT_OK", f"embedded otacert {algorithm_label} matches expected public certificate fingerprint"))
-                                                        structure_valid = True
+                                                    checks.append(_check("payload_properties.fields", True, "OTA_PAYLOAD_PROPERTIES_OK", "payload properties size/hash fields are present"))
+                                                    powerwash_ok = True
+                                                    if expected_operation is Operation.DOWNGRADE_WIPE:
+                                                        powerwash_ok = payload_properties.get("POWERWASH") == "1"
+                                                    elif expected_operation is Operation.DOWNGRADE_KEEP:
+                                                        powerwash_ok = "POWERWASH" not in payload_properties
+                                                    if not powerwash_ok:
+                                                        structure_reason = "OTA_DOWNGRADE_POWERWASH_SEMANTIC_MISMATCH"
+                                                        checks.append(_check("payload_properties.powerwash", False, structure_reason, "POWERWASH presence does not match the requested wipe/keep semantics"))
                                                     else:
-                                                        structure_reason = "OTA_OTACERT_FINGERPRINT_MISMATCH"
-                                                        checks.append(_check("otacert.fingerprint", False, structure_reason, "embedded otacert fingerprint does not match expected public certificate"))
+                                                        if expected_operation in (Operation.DOWNGRADE_WIPE, Operation.DOWNGRADE_KEEP):
+                                                            checks.append(_check("payload_properties.powerwash", True, "OTA_DOWNGRADE_POWERWASH_OK", "POWERWASH presence matches the requested product semantics"))
+                                                        try:
+                                                            if self.expected_otacert_fingerprint_algorithm == "x509_der_sha1":
+                                                                actual_otacert_fp = self.certificate_service.certificate_fingerprint(
+                                                                    otacert_bytes,
+                                                                    algorithm="x509_der_sha1",
+                                                                )
+                                                            else:
+                                                                actual_otacert_fp = self.certificate_service.certificate_fingerprint(otacert_bytes)
+                                                        except OtaToolError as exc:
+                                                            structure_reason = exc.code
+                                                            checks.append(_check("otacert.fingerprint", False, structure_reason, "embedded public certificate could not be fingerprinted"))
+                                                        else:
+                                                            if actual_otacert_fp == self.expected_otacert_fingerprint:
+                                                                algorithm_label = (
+                                                                    "SHA-1"
+                                                                    if self.expected_otacert_fingerprint_algorithm == "x509_der_sha1"
+                                                                    else "SHA-256"
+                                                                )
+                                                                checks.append(_check("otacert.fingerprint", True, "OTA_OTACERT_FINGERPRINT_OK", f"embedded otacert {algorithm_label} matches expected public certificate fingerprint"))
+                                                                structure_valid = True
+                                                            else:
+                                                                structure_reason = "OTA_OTACERT_FINGERPRINT_MISMATCH"
+                                                                checks.append(_check("otacert.fingerprint", False, structure_reason, "embedded otacert fingerprint does not match expected public certificate"))
         except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError, ValueError, KeyError) as exc:
             structure_reason = structure_reason or "OTA_ARCHIVE_INVALID"
             checks.append(_check("archive.zip", False, structure_reason, f"cannot read valid AB OTA ZIP: {type(exc).__name__}"))
@@ -437,9 +541,9 @@ class RealOtaValidator:
 
         evidence["structure_valid"] = structure_valid
         if metadata:
-            evidence["metadata"] = {key: metadata[key] for key in ("ota-type", "pre-device", "post-sdk-level", "pre-build", "post-build", "post-build-incremental", "pre-build-incremental", "post-security-patch-level") if key in metadata}
+            evidence["metadata"] = {key: metadata[key] for key in ("ota-type", "pre-device", "post-sdk-level", "pre-build", "post-build", "post-build-incremental", "pre-build-incremental", "post-security-patch-level", "ota-downgrade", "ota-wipe") if key in metadata}
         if payload_properties:
-            evidence["payload_properties"] = {key: payload_properties[key] for key in ("FILE_SIZE", "METADATA_SIZE", "FILE_HASH", "METADATA_HASH") if key in payload_properties}
+            evidence["payload_properties"] = {key: payload_properties[key] for key in ("FILE_SIZE", "METADATA_SIZE", "FILE_HASH", "METADATA_HASH", "POWERWASH") if key in payload_properties}
         evidence["embedded_otacert_fingerprint"] = actual_otacert_fp
         evidence["expected_otacert_fingerprint"] = self.expected_otacert_fingerprint
         evidence["otacert_fingerprint_algorithm"] = self.expected_otacert_fingerprint_algorithm

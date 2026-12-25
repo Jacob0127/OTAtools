@@ -8,7 +8,7 @@ import os
 import posixpath
 import re
 from dataclasses import replace
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from .errors import ProfileNotVerifiedError, ProfileValidationError
@@ -16,6 +16,7 @@ from .models import (
     ExecutableProfile,
     Operation,
     ProjectProfile,
+    SupportingToolProfile,
     ToolchainProfile,
 )
 
@@ -76,6 +77,7 @@ TOP_LEVEL_OPTIONAL_V2 = {
     "project_facts",
     "signing_certificate_fingerprint_algorithm",
     "signing_public_key_spki_sha256",
+    "signature_verifier",
 }
 TOOLCHAIN_REQUIRED = {
     "toolchain_version",
@@ -85,10 +87,34 @@ TOOLCHAIN_REQUIRED = {
     "key_prefix",
     "outputs",
 }
-TOOLCHAIN_OPTIONAL = {"write_dirs"}
+TOOLCHAIN_OPTIONAL = {"write_dirs", "supporting_tools"}
 TOOLCHAIN_REQUIRED_V2 = TOOLCHAIN_REQUIRED | {"source_kind"}
 EXECUTABLE_REQUIRED = {"path"}
 EXECUTABLE_OPTIONAL = {"sha256"}
+SUPPORTING_TOOL_NAMES = {
+    "target_files_from_pac",
+    "ota_from_target_files",
+    "add_img_to_target_files",
+    "avbtool",
+    "delta_generator",
+    "signapk_jar",
+}
+SUPPORTING_TOOL_REQUIRED = {"relative_path", "sha256", "size_bytes"}
+SIGNATURE_VERIFIER_REQUIRED = {
+    "contract_document",
+    "contract_sha256",
+    "binary_basename",
+    "source_archive_path",
+    "source_archive_sha256",
+    "source_archive_size_bytes",
+    "archive_entry",
+    "binary_sha256",
+    "binary_size_bytes",
+    "mode",
+    "argv_template",
+    "required_markers",
+    "optional_digest_pattern",
+}
 RUNTIME_REQUIRED = {"host", "platform", "authorized_root", "os", "kernel", "arch"}
 EVIDENCE_REQUIRED = {"branch", "commit", "document", "recorded_date", "operation_status"}
 EVIDENCE_OPTIONAL = {
@@ -96,6 +122,7 @@ EVIDENCE_OPTIONAL = {
     "residual_blockers",
     "evidence_job_root",
     "evidence_output_dir",
+    "immutable_evidence_job_roots",
     "supporting_documents",
     "handoff_json_sha256",
 }
@@ -309,6 +336,131 @@ def _normalize_field_path(value: Any, field: str, issues: list[dict[str, str]]) 
     if not isinstance(value, str):
         issues.append({"field": field, "code": "SCHEMA_INVALID_TYPE", "message": "must be an absolute path string"})
         return None
+    try:
+        return normalize_absolute_path(value)
+    except ValueError as exc:
+        issues.append({"field": field, "code": "SCHEMA_INVALID_PATH", "message": str(exc)})
+        return None
+
+
+def _validate_relative_posix_path(value: Any, field: str, issues: list[dict[str, str]]) -> str | None:
+    if not isinstance(value, str) or not value or value != value.strip() or "\\" in value or "\x00" in value:
+        issues.append({"field": field, "code": "SCHEMA_INVALID_PATH", "message": "must be a normalized relative POSIX path"})
+        return None
+    parsed = PurePosixPath(value)
+    if parsed.is_absolute() or str(parsed) != value or any(part in {"", ".", ".."} for part in parsed.parts):
+        issues.append({"field": field, "code": "SCHEMA_INVALID_PATH", "message": "must be a normalized relative POSIX path without traversal"})
+        return None
+    return value
+
+
+def _validate_supporting_tools_v2(
+    data: Any,
+    tools_dir: str | None,
+    issues: list[dict[str, str]],
+) -> dict[str, SupportingToolProfile]:
+    result: dict[str, SupportingToolProfile] = {}
+    if data is None:
+        return result
+    if not isinstance(data, dict):
+        issues.append({"field": "toolchain.supporting_tools", "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
+        return result
+    for name, raw_item in data.items():
+        field = f"toolchain.supporting_tools.{name}"
+        if name not in SUPPORTING_TOOL_NAMES:
+            issues.append({"field": field, "code": "SCHEMA_UNKNOWN_FIELD", "message": "unknown supporting tool name"})
+            continue
+        if not isinstance(raw_item, dict):
+            issues.append({"field": field, "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
+            continue
+        _check_object_keys(raw_item, field, SUPPORTING_TOOL_REQUIRED, set(), issues)
+        relative = _validate_relative_posix_path(raw_item.get("relative_path"), f"{field}.relative_path", issues)
+        if relative is not None and tools_dir is not None:
+            joined = posixpath.join(tools_dir, relative) if path_flavor(tools_dir) == "posix" else ntpath.join(tools_dir, *relative.split("/"))
+            if not is_within(joined, tools_dir):
+                issues.append({"field": f"{field}.relative_path", "code": "SCHEMA_SUPPORTING_TOOL_OUTSIDE_TOOLS_DIR", "message": "supporting tool must stay inside toolchain.tools_dir"})
+        sha256 = _validate_sha256(raw_item.get("sha256"), f"{field}.sha256", issues)
+        size_bytes = raw_item.get("size_bytes")
+        if not _is_int(size_bytes) or size_bytes <= 0:
+            issues.append({"field": f"{field}.size_bytes", "code": "SCHEMA_INVALID_VALUE", "message": "must be a positive integer"})
+            size_bytes = None
+        if relative is not None and sha256 is not None and size_bytes is not None:
+            result[name] = SupportingToolProfile(relative_path=relative, sha256=sha256, size_bytes=size_bytes)
+    return result
+
+
+def _validate_signature_verifier_v2(
+    data: Any,
+    authorized_root: str | None,
+    issues: list[dict[str, str]],
+) -> dict[str, Any] | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        issues.append({"field": "signature_verifier", "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
+        return None
+    _check_object_keys(data, "signature_verifier", SIGNATURE_VERIFIER_REQUIRED, set(), issues)
+    normalized: dict[str, Any] = {}
+    contract_document = _validate_plain_string(data.get("contract_document"), "signature_verifier.contract_document", issues)
+    contract_sha256 = _validate_sha256(data.get("contract_sha256"), "signature_verifier.contract_sha256", issues)
+    basename = _validate_plain_string(data.get("binary_basename"), "signature_verifier.binary_basename", issues, maximum=128)
+    if basename is not None and KEY_PREFIX_RE.fullmatch(basename) is None:
+        issues.append({"field": "signature_verifier.binary_basename", "code": "SCHEMA_INVALID_VALUE", "message": "must be a controlled file name"})
+        basename = None
+    source_archive = _normalize_field_path(data.get("source_archive_path"), "signature_verifier.source_archive_path", issues)
+    if source_archive is not None and authorized_root is not None and not is_within(source_archive, authorized_root, allow_equal=True):
+        issues.append({"field": "signature_verifier.source_archive_path", "code": "SCHEMA_PATH_OUTSIDE_RUNTIME_ROOT", "message": "verifier source archive must stay inside runtime.authorized_root"})
+    source_archive_sha256 = _validate_sha256(data.get("source_archive_sha256"), "signature_verifier.source_archive_sha256", issues)
+    binary_sha256 = _validate_sha256(data.get("binary_sha256"), "signature_verifier.binary_sha256", issues)
+    archive_entry = _validate_relative_posix_path(data.get("archive_entry"), "signature_verifier.archive_entry", issues)
+    if archive_entry is not None and basename is not None and PurePosixPath(archive_entry).name != basename:
+        issues.append({"field": "signature_verifier.archive_entry", "code": "SCHEMA_SIGNATURE_ENTRY_UNVERIFIED", "message": "archive entry basename must match binary_basename"})
+    for field_name in ("source_archive_size_bytes", "binary_size_bytes"):
+        value = data.get(field_name)
+        if not _is_int(value) or value <= 0:
+            issues.append({"field": f"signature_verifier.{field_name}", "code": "SCHEMA_INVALID_VALUE", "message": "must be a positive integer"})
+            value = None
+        if value is not None:
+            normalized[field_name] = value
+    mode = data.get("mode")
+    if mode != "0700":
+        issues.append({"field": "signature_verifier.mode", "code": "SCHEMA_INVALID_VALUE", "message": "must be the verified mode 0700"})
+    argv_template = _validate_string_list(data.get("argv_template"), "signature_verifier.argv_template", issues, allow_empty=False)
+    if argv_template is not None and len(argv_template) != 3:
+        issues.append({"field": "signature_verifier.argv_template", "code": "SCHEMA_INVALID_VALUE", "message": "must contain exactly the fixed three argv tokens"})
+    markers = _validate_string_list(data.get("required_markers"), "signature_verifier.required_markers", issues, allow_empty=False)
+    expected_markers = ["^Whole package signature VERIFIED$", "^Payload signatures VERIFIED$"]
+    if markers is not None and markers != expected_markers:
+        issues.append({"field": "signature_verifier.required_markers", "code": "SCHEMA_SIGNATURE_MARKERS_UNVERIFIED", "message": "must equal the two exact contract marker regexes"})
+    digest_pattern = _validate_plain_string(data.get("optional_digest_pattern"), "signature_verifier.optional_digest_pattern", issues, maximum=256)
+    expected_digest = "^Digest: ([0-9a-f]{64})$"
+    if digest_pattern is not None and digest_pattern != expected_digest:
+        issues.append({"field": "signature_verifier.optional_digest_pattern", "code": "SCHEMA_SIGNATURE_MARKERS_UNVERIFIED", "message": "must equal the contract optional digest regex"})
+    if basename is not None and argv_template is not None:
+        expected_argv = [
+            "{job_root}/verifier/" + basename,
+            "{public_certificate_path}",
+            "{ota_archive_path}",
+        ]
+        if argv_template != expected_argv:
+            issues.append({"field": "signature_verifier.argv_template", "code": "SCHEMA_SIGNATURE_ARGV_UNVERIFIED", "message": "must equal the fixed verifier certificate archive order"})
+    for key, value in (
+        ("contract_document", contract_document),
+        ("contract_sha256", contract_sha256),
+        ("binary_basename", basename),
+        ("source_archive_path", source_archive),
+        ("source_archive_sha256", source_archive_sha256),
+        ("archive_entry", archive_entry),
+        ("binary_sha256", binary_sha256),
+        ("mode", mode if mode == "0700" else None),
+        ("required_markers", markers),
+        ("optional_digest_pattern", digest_pattern),
+    ):
+        if value is not None:
+            normalized[key] = value
+    if argv_template is not None:
+        normalized["argv_template"] = argv_template
+    return normalized
     try:
         return normalize_absolute_path(value)
     except ValueError as exc:
@@ -557,6 +709,43 @@ def _validate_evidence_v2(
                 "code": "SCHEMA_EVIDENCE_OUTPUT_OUTSIDE_JOB",
                 "message": "evidence_output_dir must remain inside the immutable evidence_job_root",
             })
+    if "immutable_evidence_job_roots" in data:
+        raw_roots = _validate_string_list(
+            data.get("immutable_evidence_job_roots"),
+            "evidence.immutable_evidence_job_roots",
+            issues,
+            allow_empty=False,
+        )
+        immutable_roots: list[str] = []
+        seen_roots: set[str] = set()
+        if raw_roots is not None:
+            for index, raw_root in enumerate(raw_roots):
+                normalized_root = _normalize_field_path(
+                    raw_root,
+                    f"evidence.immutable_evidence_job_roots[{index}]",
+                    issues,
+                )
+                if normalized_root is None or normalized_root in seen_roots:
+                    continue
+                seen_roots.add(normalized_root)
+                immutable_roots.append(normalized_root)
+            evidence["immutable_evidence_job_roots"] = immutable_roots
+            evidence_job_root = evidence.get("evidence_job_root")
+            if isinstance(evidence_job_root, str) and evidence_job_root not in seen_roots:
+                issues.append({
+                    "field": "evidence.immutable_evidence_job_roots",
+                    "code": "SCHEMA_IMMUTABLE_EVIDENCE_ROOTS_INVALID",
+                    "message": "must include evidence.evidence_job_root",
+                })
+            evidence_output_dir = evidence.get("evidence_output_dir")
+            if isinstance(evidence_output_dir, str) and not any(
+                is_within(evidence_output_dir, immutable_root) for immutable_root in immutable_roots
+            ):
+                issues.append({
+                    "field": "evidence.immutable_evidence_job_roots",
+                    "code": "SCHEMA_IMMUTABLE_EVIDENCE_ROOTS_INVALID",
+                    "message": "evidence_output_dir must be inside one immutable evidence job root",
+                })
     if "supporting_documents" in data:
         supporting = _validate_string_list(
             data.get("supporting_documents"),
@@ -731,6 +920,7 @@ def validate_profile_data(data: Any) -> ProjectProfile:
     signing_certificate_fingerprint: str | None = None
     signing_certificate_fingerprint_algorithm: str | None = None
     signing_public_key_spki_sha256: str | None = None
+    signature_verifier: dict[str, Any] | None = None
     runtime: dict[str, Any] = {}
     evidence: dict[str, Any] = {}
     evidence_statuses: dict[Operation, tuple[str, ...]] = {}
@@ -776,6 +966,11 @@ def validate_profile_data(data: Any) -> ProjectProfile:
                 issues,
             )
         project_facts = _validate_project_facts_v2(data.get("project_facts"), issues)
+        signature_verifier = _validate_signature_verifier_v2(
+            data.get("signature_verifier"),
+            runtime.get("authorized_root") if isinstance(runtime.get("authorized_root"), str) else None,
+            issues,
+        )
 
         unverified_fields = {
             item["field"]: item["status"]
@@ -844,6 +1039,7 @@ def validate_profile_data(data: Any) -> ProjectProfile:
 
     toolchain_raw = data.get("toolchain")
     toolchain: ToolchainProfile | None = None
+    supporting_tools: dict[str, SupportingToolProfile] = {}
     if not isinstance(toolchain_raw, dict):
         issues.append({"field": "toolchain", "code": "SCHEMA_INVALID_TYPE", "message": "must be an object"})
     else:
@@ -932,6 +1128,13 @@ def validate_profile_data(data: Any) -> ProjectProfile:
                 issues.append({"field": "toolchain.executable.path", "code": "SCHEMA_INVALID_TYPE", "message": "must be a string"})
             if executable_path is not None:
                 executable = ExecutableProfile(path=executable_path, sha256=executable_sha)
+
+        if is_v2:
+            supporting_tools = _validate_supporting_tools_v2(
+                toolchain_raw.get("supporting_tools"),
+                tools_dir,
+                issues,
+            )
 
         cwd: str | None = None
         raw_cwd = toolchain_raw.get("cwd")
@@ -1113,6 +1316,7 @@ def validate_profile_data(data: Any) -> ProjectProfile:
                 outputs=outputs,
                 write_dirs=tuple(write_dirs),
                 source_kind=source_kind,
+                supporting_tools=supporting_tools,
             )
 
     if is_v2 and isinstance(runtime.get("authorized_root"), str):
@@ -1138,6 +1342,13 @@ def validate_profile_data(data: Any) -> ProjectProfile:
             evidence_path = evidence.get(evidence_field)
             if isinstance(evidence_path, str):
                 v2_paths.append((f"evidence.{evidence_field}", evidence_path))
+        immutable_roots = evidence.get("immutable_evidence_job_roots")
+        if isinstance(immutable_roots, list):
+            v2_paths.extend(
+                (f"evidence.immutable_evidence_job_roots[{index}]", root)
+                for index, root in enumerate(immutable_roots)
+                if isinstance(root, str)
+            )
         for field, path in v2_paths:
             if not is_within(path, authorized_root, allow_equal=True):
                 issues.append({
@@ -1171,6 +1382,7 @@ def validate_profile_data(data: Any) -> ProjectProfile:
         signing_certificate_fingerprint=signing_certificate_fingerprint,
         signing_certificate_fingerprint_algorithm=signing_certificate_fingerprint_algorithm,
         signing_public_key_spki_sha256=signing_public_key_spki_sha256,
+        signature_verifier=signature_verifier,
         runtime=runtime,
         evidence=evidence,
         project_facts=project_facts,
@@ -1214,12 +1426,18 @@ def resolve_profile_for_output(
             protected_path, normalized_out, allow_equal=True
         ):
             raise ValueError(f"fresh output_dir must not overlap {protected_name}")
+    protected_evidence_roots: list[str] = []
     evidence_job_root = profile.evidence.get("evidence_job_root")
-    if isinstance(evidence_job_root, str) and (
-        is_within(normalized_out, evidence_job_root, allow_equal=True)
-        or is_within(evidence_job_root, normalized_out, allow_equal=True)
-    ):
-        raise ValueError("fresh output_dir must not overlap the immutable M0 evidence job directory")
+    if isinstance(evidence_job_root, str):
+        protected_evidence_roots.append(evidence_job_root)
+    immutable_roots = profile.evidence.get("immutable_evidence_job_roots")
+    if isinstance(immutable_roots, list):
+        protected_evidence_roots.extend(root for root in immutable_roots if isinstance(root, str))
+    for protected_root in protected_evidence_roots:
+        if is_within(normalized_out, protected_root, allow_equal=True) or is_within(
+            protected_root, normalized_out, allow_equal=True
+        ):
+            raise ValueError("fresh output_dir must not overlap the immutable M0 evidence job directory")
 
     outputs: dict[Operation, str] = {}
     for operation, raw_output in profile.toolchain.outputs.items():
