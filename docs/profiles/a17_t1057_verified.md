@@ -2,6 +2,12 @@
 
 交接 JSON：docs/profiles/a17_t1057_verified.json（42,400 bytes，SHA-256
 e815df8710978d79ed442fdbe2772e89087a97594bd502d8a81c8b8c187b26eb）。
+> **Erratum（2026-12-25）**：上方 `42,400 bytes / e815…26eb` 是 Windows 工作树按
+> `core.autocrlf=true` 检出为 852 个 CRLF 后的磁盘原字节；规范化 Git blob 为
+> `41,548 bytes / 5929894132e02a8fb44025e5e393bfb6af92b1b884033cce0d3bceb499e87193`，
+> 且 `c884a7d` 与 `492ddf1` 指向同一 blob `1eb38cf06564c6105cb621a640c7e673da3dddef`。
+> 原句保留；复核命令、证书指纹命名冲突与 verifier `Digest:` 证据见
+> `docs/evidence/2026-12-25-a17-profile-hash-erratum.md`。
 verified_scope / supported_operations 为 full、upgrade_delta、downgrade_wipe、downgrade_keep：
 前两项保留 2026-12-25 在已确认 Orca environment 226（androidserver）上的历史真实验证事实；
 后两项是本轮 fresh job 对 V02_20261205 → V01_20261126 的实测产物：ZIP/AB/签名/方向均通过，
