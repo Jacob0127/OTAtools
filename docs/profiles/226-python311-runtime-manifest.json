@@ -1,0 +1,566 @@
+{
+  "schema": "ota-runtime-manifest/v1",
+  "status": "verified",
+  "generated_at_asia_shanghai": "2026-12-25T22:10:59+08:00",
+  "timezone": "Asia/Shanghai (UTC+08:00)",
+  "deployment_completed_at_asia_shanghai": "2026-12-25T22:03:51+08:00",
+  "deployment_completed_at_utc": "2026-12-25T14:03:51Z",
+  "publisher": {
+    "name": "Astral python-build-standalone",
+    "repository": "astral-sh/python-build-standalone",
+    "release_tag": "20261215",
+    "version": "3.11.18",
+    "target": "x86_64-unknown-linux-gnu",
+    "format": "install_only.tar.gz"
+  },
+  "official_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18%2B20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+  "local_download_evidence": {
+    "host_os": "Windows",
+    "locked_official_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18%2B20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+    "official_gateway_host": "github.com",
+    "official_response_redirect_host": "release-assets.githubusercontent.com",
+    "official_head": {
+      "http_status_chain": [
+        302,
+        200
+      ],
+      "observed_utc_date": "2026-12-25T13:40:08Z",
+      "final_content_length": 44991897
+    },
+    "retrieval_method": "curl.exe direct HTTPS HTTP Range requests to the unexpired official GitHub redirect target returned for the locked URL; signed query/token omitted from evidence",
+    "temporary_directory": "C:/Users/admin38/AppData/Local/Temp/ota-python311-runtime-2425bf6d9e0449dda2be003ba904f664",
+    "successful_session": {
+      "client": "curl.exe",
+      "mode": "23 HTTP Range chunks; HTTP 206 each; official GitHub redirect target",
+      "started_utc": "2026-12-25T13:53:26.049Z",
+      "started_asia_shanghai": "2026-12-25T21:53:26.052+08:00",
+      "ended_utc": "2026-12-25T13:59:50.692Z",
+      "ended_asia_shanghai": "2026-12-25T21:59:50.694+08:00",
+      "elapsed_seconds": 384.638,
+      "aggregate_exit_code": 0,
+      "chunk_size_bytes": 2000000,
+      "chunk_count": 23,
+      "successful_chunks": 23,
+      "total_chunk_attempts": 25,
+      "retried_chunks": [
+        {
+          "chunk": 13,
+          "range": "26000000-27999999",
+          "attempts": 2,
+          "successful_rc": 0,
+          "http_status": 206,
+          "bytes": 2000000
+        },
+        {
+          "chunk": 18,
+          "range": "36000000-37999999",
+          "attempts": 2,
+          "successful_rc": 0,
+          "http_status": 206,
+          "bytes": 2000000
+        }
+      ],
+      "all_chunks_http_206": true,
+      "all_chunks_exact_expected_size": true,
+      "downloaded_bytes": 44991897,
+      "landed_file_bytes": 44991897,
+      "expected_bytes": 44991897,
+      "size_match": true,
+      "landed_sha256": "ef9f5f57239a37e2b2cb0d8b46224e0d42726a6cf052eb66031674138bc35388",
+      "expected_sha256": "ef9f5f57239a37e2b2cb0d8b46224e0d42726a6cf052eb66031674138bc35388",
+      "sha256_match": true
+    },
+    "earlier_attempts": [
+      {
+        "client": "curl.exe direct locked official URL",
+        "started_utc": "2026-12-25T13:37:41.044Z",
+        "ended_utc": "2026-12-25T13:40:27.001Z",
+        "started_asia_shanghai": "2026-12-25T21:37:41.048+08:00",
+        "ended_asia_shanghai": "2026-12-25T21:40:27.001+08:00",
+        "elapsed_seconds": 165.95,
+        "client_exit_code": -1,
+        "termination": "forced local stop after transfer stall",
+        "bytes_written_before_stop": 5533696,
+        "partial_sha256_not_accepted": "f0e4d868c4e3b097f96da04c7b0744469c765d1d39b24c3fedd224acf1382d54",
+        "partial_cleaned": true
+      },
+      {
+        "client": "curl.exe HTTP/1.1 direct locked official URL",
+        "started_utc": "2026-12-25T13:41:11.060Z",
+        "ended_utc": "2026-12-25T13:41:31.127Z",
+        "started_asia_shanghai": "2026-12-25T21:41:11.065+08:00",
+        "ended_asia_shanghai": "2026-12-25T21:41:31.127+08:00",
+        "elapsed_seconds": 20.058,
+        "client_exit_code": 28,
+        "bytes_written": 0,
+        "partial_cleaned": true
+      },
+      {
+        "client": "curl.exe default protocol direct locked official URL",
+        "started_utc": "2026-12-25T13:41:42.269Z",
+        "ended_utc": "2026-12-25T13:41:47.669Z",
+        "started_asia_shanghai": "2026-12-25T21:41:42.274+08:00",
+        "ended_asia_shanghai": "2026-12-25T21:41:47.669+08:00",
+        "elapsed_seconds": 5.392,
+        "client_exit_code": 52,
+        "bytes_written": 0,
+        "termination": "empty reply from server",
+        "partial_cleaned": true
+      },
+      {
+        "client": "PowerShell Invoke-WebRequest direct locked official URL",
+        "started_utc": "2026-12-25T13:42:10.199Z",
+        "ended_utc": "2026-12-25T13:44:18.821Z",
+        "started_asia_shanghai": "2026-12-25T21:42:10.203+08:00",
+        "ended_asia_shanghai": "2026-12-25T21:44:18.821+08:00",
+        "elapsed_seconds": 128.615,
+        "client_exit_code": 1,
+        "failure": "unexpected EOF from transport stream",
+        "bytes_written_before_failure": 4879497,
+        "partial_sha256_not_accepted": "ec5785d959196a9ee78a4067121492ddae54dbfd2bf57fbed29fb2a55c5962e5",
+        "partial_cleaned": true
+      },
+      {
+        "client": "bounded concurrent curl Range attempts through locked github.com gateway",
+        "started_utc": "2026-12-25T13:45:00.889Z",
+        "ended_utc": "2026-12-25T13:47:16.639Z",
+        "started_asia_shanghai": "2026-12-25T21:45:00.893+08:00",
+        "ended_asia_shanghai": "2026-12-25T21:47:16.640+08:00",
+        "control_exit_code": 0,
+        "elapsed_seconds": 135.743,
+        "max_attempts_per_chunk": 3,
+        "successful_chunks": 0,
+        "bytes_retained": 0,
+        "failure": "gateway connections timed out or returned empty replies",
+        "all_partial_files_cleaned": true
+      }
+    ],
+    "operational_note": "An intermediate local Range orchestration attempt terminated on a PowerShell status-capture type error before concatenation; its entire temporary directory was deleted and no chunk was reused.",
+    "local_temp_cleaned_after_evidence_copy": true
+  },
+  "remote_transfer_evidence": {
+    "authorized_orca_environment": "226",
+    "confirmed_hostname": "androidserver",
+    "remote_user": "csandroid226",
+    "method": "Windows SMB Z: copy after sentinel verification against environment 226",
+    "mapped_drive": "Z:/work1/xiaowei",
+    "sentinel": {
+      "random_public_id": "79edb5f03dc34b03",
+      "local_path": "Z:/work1/xiaowei/ota_runtime/python-3.11/staging/sentinel-79edb5f03dc34b03.txt",
+      "remote_path": "/work/work1/xiaowei/ota_runtime/python-3.11/staging/sentinel-79edb5f03dc34b03.txt",
+      "bytes": 56,
+      "local_sha256": "e474771cf81300d0c55ffca0d8218f671d17db433d8cad07c0a00191b00d3e72",
+      "remote_sha256": "e474771cf81300d0c55ffca0d8218f671d17db433d8cad07c0a00191b00d3e72",
+      "hashes_match": true,
+      "remote_verified_utc": "2026-12-25T14:00:55Z",
+      "remote_content_hex_including_crlf": "6f74612d707974686f6e3331312d72756e74696d652d6465706c6f792073656e74696e656c20373965646235663033646333346230330d0a",
+      "content_matches": true,
+      "remote_delete_utc": "2026-12-25T14:01:10Z",
+      "remote_delete_rc": 0,
+      "remote_exists_after_delete": false
+    },
+    "archive_copy": {
+      "source_local_archive": "C:/Users/admin38/AppData/Local/Temp/ota-python311-runtime-2425bf6d9e0449dda2be003ba904f664/cpython-3.11.18+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+      "destination_z_path": "Z:/work1/xiaowei/ota_runtime/python-3.11/staging/cpython-3.11.18+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+      "destination_remote_path": "/work/work1/xiaowei/ota_runtime/python-3.11/staging/cpython-3.11.18+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+      "started_utc": "2026-12-25T14:01:29.810Z",
+      "ended_utc": "2026-12-25T14:01:30.317Z",
+      "started_asia_shanghai": "2026-12-25T22:01:29.816+08:00",
+      "ended_asia_shanghai": "2026-12-25T22:01:30.317+08:00",
+      "elapsed_seconds": 0.498,
+      "copy_exit_code": 0,
+      "z_visible_bytes": 44991897,
+      "z_visible_sha256": "ef9f5f57239a37e2b2cb0d8b46224e0d42726a6cf052eb66031674138bc35388"
+    },
+    "remote_archive_verification": {
+      "verified_utc": "2026-12-25T14:01:36Z",
+      "verified_asia_shanghai": "2026-12-25T22:01:36+08:00",
+      "stat_bytes": 44991897,
+      "wc_bytes": 44991897,
+      "sha256sum_rc": 0,
+      "sha256sum_actual": "ef9f5f57239a37e2b2cb0d8b46224e0d42726a6cf052eb66031674138bc35388",
+      "expected_bytes": 44991897,
+      "expected_sha256": "ef9f5f57239a37e2b2cb0d8b46224e0d42726a6cf052eb66031674138bc35388",
+      "size_match": true,
+      "sha256_match": true,
+      "file_mode": "0744",
+      "owner": "csandroid226:csandroid226",
+      "type": "regular file"
+    }
+  },
+  "archive": {
+    "filename": "cpython-3.11.18+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+    "expected_bytes": 44991897,
+    "local_actual_bytes": 44991897,
+    "remote_actual_bytes": 44991897,
+    "expected_sha256": "ef9f5f57239a37e2b2cb0d8b46224e0d42726a6cf052eb66031674138bc35388",
+    "local_actual_sha256": "ef9f5f57239a37e2b2cb0d8b46224e0d42726a6cf052eb66031674138bc35388",
+    "remote_actual_sha256": "ef9f5f57239a37e2b2cb0d8b46224e0d42726a6cf052eb66031674138bc35388",
+    "size_and_sha256_match": true
+  },
+  "pre_extract_listing_audit": {
+    "tool_commands": [
+      "tar -tvzf archive",
+      "Python tarfile read-only member audit"
+    ],
+    "tar_tvzf_rc": 0,
+    "entry_count": 5012,
+    "regular_files": 3963,
+    "symlinks": 1049,
+    "devices_block_or_char": 0,
+    "hardlinks": 0,
+    "absolute_member_paths": 0,
+    "parent_traversal_member_paths": 0,
+    "absolute_or_escaping_symlink_targets": 0,
+    "invalid_hardlink_targets": 0,
+    "unexpected_member_types": 0,
+    "top_level_members": [
+      "python"
+    ],
+    "candidate_python_bin_paths_present": true,
+    "audit_rc": 0,
+    "violations": 0
+  },
+  "remote_staging_and_move": {
+    "environment_226_preflight": {
+      "hostname": "androidserver",
+      "uid": 1001,
+      "user_group": "csandroid226",
+      "uname_m": "x86_64",
+      "glibc_ldd_running": "ldd (Ubuntu GLIBC 2.27-3ubuntu1.5) 2.27",
+      "tar": "GNU tar 1.29",
+      "gzip": "gzip 1.6",
+      "readonly_preflight_utc": "2026-12-25T13:49:47Z"
+    },
+    "created_directories": {
+      "created_utc": "2026-12-25T14:00:18Z",
+      "created_asia_shanghai": "2026-12-25T22:00:18+08:00",
+      "mkdir_rc": 0,
+      "umask": "0077",
+      "paths_modes_owner": {
+        "/work/work1/xiaowei/ota_runtime": "0700 csandroid226:csandroid226",
+        "/work/work1/xiaowei/ota_runtime/python-3.11": "0700 csandroid226:csandroid226",
+        "/work/work1/xiaowei/ota_runtime/python-3.11/staging": "0700 csandroid226:csandroid226"
+      }
+    },
+    "extraction": {
+      "extract_directory": "/work/work1/xiaowei/ota_runtime/python-3.11/staging/extract-xtgCp540",
+      "mktemp_rc": 0,
+      "umask": "0077",
+      "extract_directory_mode": "0700",
+      "command": "tar -xzf /work/work1/xiaowei/ota_runtime/python-3.11/staging/cpython-3.11.18+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz -C /work/work1/xiaowei/ota_runtime/python-3.11/staging/extract-xtgCp540 --no-same-owner",
+      "started_utc": "2026-12-25T14:02:55Z",
+      "ended_utc": "2026-12-25T14:02:55Z",
+      "exit_code": 0,
+      "layout_python_directory_present": true,
+      "candidate_python_bin": "/work/work1/xiaowei/ota_runtime/python-3.11/staging/extract-xtgCp540/python/bin/python3",
+      "extracted_with_umask_du_sb_bytes": 138309462,
+      "pre_movement_validation": {
+        "version_command": "candidate/bin/python3 --version",
+        "version_rc": 0,
+        "version_stdout": "Python 3.11.18",
+        "version_info": [
+          3,
+          11,
+          18
+        ],
+        "machine": "x86_64",
+        "file_L_rc": 0,
+        "file_L_contains_ELF64_x86_64_dynamic": true,
+        "ldd_rc": 0,
+        "ldd_missing_count": 0,
+        "stdlib_imports": [
+          "json",
+          "hashlib",
+          "pathlib",
+          "dataclasses",
+          "subprocess",
+          "unittest"
+        ],
+        "stdlib_imports_rc": 0,
+        "stdlib_imports_ok": true
+      }
+    },
+    "atomic_move_to_final_root": {
+      "same_filesystem_device_verified": 60,
+      "started_utc": "2026-12-25T14:03:51Z",
+      "completed_utc": "2026-12-25T14:03:51Z",
+      "completed_asia_shanghai": "2026-12-25T22:03:51+08:00",
+      "operation": "one atomic rename per extracted top-level directory",
+      "moved_top_level_items": [
+        {
+          "item": "bin",
+          "rc": 0
+        },
+        {
+          "item": "include",
+          "rc": 0
+        },
+        {
+          "item": "lib",
+          "rc": 0
+        },
+        {
+          "item": "share",
+          "rc": 0
+        }
+      ],
+      "moved_count": 4,
+      "failed": false,
+      "rollback_executed": false,
+      "final_candidate_present_after_move": true
+    },
+    "staging_cleanup": {
+      "command": "/bin/rm -rf -- /work/work1/xiaowei/ota_runtime/python-3.11/staging",
+      "completed_utc": "2026-12-25T14:06:00Z",
+      "completed_asia_shanghai": "2026-12-25T22:06:00+08:00",
+      "exit_code": 0,
+      "staging_exists_after": false,
+      "verified_archive_deleted": true,
+      "extract_directory_deleted": true
+    }
+  },
+  "runtime": {
+    "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11",
+    "owner": "csandroid226:csandroid226",
+    "root_mode": "0700",
+    "root_type": "directory",
+    "top_level_payload_entries": [
+      "bin",
+      "include",
+      "lib",
+      "share"
+    ],
+    "bin_python3_alias": {
+      "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3",
+      "type": "symbolic link",
+      "link_target": "python3.11",
+      "lstat_mode": "0777",
+      "lstat_mode_note": "POSIX symbolic-link mode is not permission-bearing",
+      "resolved_entity_path": "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3.11"
+    },
+    "bin_python3_entity": {
+      "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3.11",
+      "relative_path": "bin/python3.11",
+      "role": "deployed Python executable entity",
+      "type": "regular file",
+      "size_bytes": 40999585,
+      "mode": "0700",
+      "owner": "csandroid226:csandroid226",
+      "sha256": "2d40b6bb3e355f8158215731fd0be39d7fbbc7378e7f51adb83cf301a5dfd46c"
+    },
+    "key_libraries_actual_present": [
+      {
+        "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11/lib/libpython3.11.so.1.0",
+        "relative_path": "lib/libpython3.11.so.1.0",
+        "role": "CPython 3.11 shared runtime library",
+        "type": "regular file",
+        "size_bytes": 41067064,
+        "mode": "0700",
+        "owner": "csandroid226:csandroid226",
+        "sha256": "7350535cde4200e91b5ad98a5294b980b612bf47718fabd38bf4575f9ee90b83"
+      },
+      {
+        "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11/lib/libpython3.so",
+        "relative_path": "lib/libpython3.so",
+        "role": "Python stable/limited ABI compatibility library",
+        "type": "regular file",
+        "size_bytes": 10465,
+        "mode": "0700",
+        "owner": "csandroid226:csandroid226",
+        "sha256": "7a7b0cae89a74ea1c79398170d026eea5b6f4c55abe25189b61bd57775499013"
+      },
+      {
+        "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11/lib/libpython3.11.so",
+        "relative_path": "lib/libpython3.11.so",
+        "role": "linker-name alias",
+        "type": "symbolic link",
+        "link_target": "libpython3.11.so.1.0",
+        "size_bytes": 20,
+        "lstat_mode": "0777",
+        "lstat_mode_note": "POSIX symbolic-link mode is not permission-bearing",
+        "resolved_regular_file_sha256": "7350535cde4200e91b5ad98a5294b980b612bf47718fabd38bf4575f9ee90b83"
+      }
+    ],
+    "key_native_stdlib_extensions_actual_present": [
+      {
+        "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11/lib/python3.11/lib-dynload/_bz2.cpython-311-x86_64-linux-gnu.so",
+        "relative_path": "lib/python3.11/lib-dynload/_bz2.cpython-311-x86_64-linux-gnu.so",
+        "role": "key native stdlib extension module",
+        "type": "regular file",
+        "size_bytes": 156392,
+        "mode": "0700",
+        "owner": "csandroid226:csandroid226",
+        "sha256": "10c5a69a2f2610f3c837bea043f86c44bfa4a90f2f7a6a21837352663a8fa9b8"
+      },
+      {
+        "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11/lib/python3.11/lib-dynload/_ctypes.cpython-311-x86_64-linux-gnu.so",
+        "relative_path": "lib/python3.11/lib-dynload/_ctypes.cpython-311-x86_64-linux-gnu.so",
+        "role": "key native stdlib extension module",
+        "type": "regular file",
+        "size_bytes": 603696,
+        "mode": "0700",
+        "owner": "csandroid226:csandroid226",
+        "sha256": "cfd2e5c80837c9a97aa5be135a0e50c9a2acd474fb1a039fa7c780d257b46098"
+      },
+      {
+        "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11/lib/python3.11/lib-dynload/_lzma.cpython-311-x86_64-linux-gnu.so",
+        "relative_path": "lib/python3.11/lib-dynload/_lzma.cpython-311-x86_64-linux-gnu.so",
+        "role": "key native stdlib extension module",
+        "type": "regular file",
+        "size_bytes": 280944,
+        "mode": "0700",
+        "owner": "csandroid226:csandroid226",
+        "sha256": "1c0a4fd5bb96e7a98f5b305bf4988508587478a314956222950f37123c5e3c8a"
+      },
+      {
+        "absolute_path": "/work/work1/xiaowei/ota_runtime/python-3.11/lib/python3.11/lib-dynload/_sqlite3.cpython-311-x86_64-linux-gnu.so",
+        "relative_path": "lib/python3.11/lib-dynload/_sqlite3.cpython-311-x86_64-linux-gnu.so",
+        "role": "key native stdlib extension module",
+        "type": "regular file",
+        "size_bytes": 2440120,
+        "mode": "0700",
+        "owner": "csandroid226:csandroid226",
+        "sha256": "baffd8f3d9d9b208f15cb9f8a9fca53fa67d8049d0a769fcb530e5e3711dab66"
+      }
+    ],
+    "stdlib_note": "Optional modules not stored as separate dynload files remain built into the deployed executable where applicable; requested imports succeeded."
+  },
+  "dynamic_linkage_and_glibc": {
+    "ldd_command": "/usr/bin/ldd /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3",
+    "ldd_exit_code": 0,
+    "ldd_stderr": "",
+    "ldd_missing_entries": [],
+    "ldd_missing_count": 0,
+    "dependencies": [
+      {
+        "soname": "linux-vdso.so.1",
+        "resolved_path": "linux-kernel-provided-vDSO"
+      },
+      {
+        "soname": "libpthread.so.0",
+        "resolved_path": "/lib/x86_64-linux-gnu/libpthread.so.0"
+      },
+      {
+        "soname": "libdl.so.2",
+        "resolved_path": "/lib/x86_64-linux-gnu/libdl.so.2"
+      },
+      {
+        "soname": "libutil.so.1",
+        "resolved_path": "/lib/x86_64-linux-gnu/libutil.so.1"
+      },
+      {
+        "soname": "libm.so.6",
+        "resolved_path": "/lib/x86_64-linux-gnu/libm.so.6"
+      },
+      {
+        "soname": "libc.so.6",
+        "resolved_path": "/lib/x86_64-linux-gnu/libc.so.6"
+      },
+      {
+        "soname": "/lib64/ld-linux-x86-64.so.2",
+        "resolved_path": "/lib64/ld-linux-x86-64.so.2"
+      }
+    ],
+    "host_glibc": "ldd (Ubuntu GLIBC 2.27-3ubuntu1.5) 2.27",
+    "elf_symbol_version_scan": {
+      "command": "/usr/bin/readelf --version-info -W <regular ELF files>",
+      "readelf_nonzero_exit_paths": [],
+      "inspection_errors": [],
+      "regular_elf_files_inspected": 73,
+      "earlier_scan_paths_including_symlink_aliases": 76,
+      "max_required_glibc_symbol_version": "GLIBC_2.17.0",
+      "max_required_by": "lib/libncursesw.so.6",
+      "requirements_above_host_2_27": [],
+      "compatible_with_host_glibc_2_27": true
+    }
+  },
+  "final_validation": {
+    "version": {
+      "command": "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3 --version",
+      "exit_code": 0,
+      "stdout": "Python 3.11.18",
+      "stderr": "",
+      "version_3_11_or_higher": true
+    },
+    "python_metadata_and_imports": {
+      "command": "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3 -c import sys,os,platform,json,hashlib,pathlib,dataclasses,subprocess,unittest; print('version_info='+repr(sys.version_info[:3])); print('executable='+sys.executable); print('executable_realpath='+os.path.realpath(sys.executable)); print('machine='+platform.machine()); print('stdlib_imports=json,hashlib,pathlib,dataclasses,subprocess,unittest;ok'); print('builtin_hashlib='+str('_hashlib' in sys.builtin_module_names)); print('builtin_ssl='+str('_ssl' in sys.builtin_module_names))",
+      "exit_code": 0,
+      "stdout": "version_info=(3, 11, 18)\nexecutable=/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3\nexecutable_realpath=/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3.11\nmachine=x86_64\nstdlib_imports=json,hashlib,pathlib,dataclasses,subprocess,unittest;ok\nbuiltin_hashlib=True\nbuiltin_ssl=True",
+      "stderr": "",
+      "parsed": {
+        "version_info": "(3, 11, 18)",
+        "executable": "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3",
+        "executable_realpath": "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3.11",
+        "machine": "x86_64",
+        "stdlib_imports": "json,hashlib,pathlib,dataclasses,subprocess,unittest;ok",
+        "builtin_hashlib": "True",
+        "builtin_ssl": "True"
+      },
+      "version_info": [
+        3,
+        11,
+        18
+      ],
+      "machine_x86_64": true,
+      "stdlib_imports": [
+        "json",
+        "hashlib",
+        "pathlib",
+        "dataclasses",
+        "subprocess",
+        "unittest"
+      ],
+      "stdlib_imports_ok": true
+    },
+    "readlink_f": {
+      "command": "/bin/readlink -f /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3",
+      "exit_code": 0,
+      "stdout": "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3.11",
+      "stderr": ""
+    },
+    "file_L": {
+      "exit_code": 0,
+      "description": "/work/work1/xiaowei/ota_runtime/python-3.11/bin/python3: ELF 64-bit LSB shared object, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 2.6.32, BuildID[sha1]=2bb95e52f5b017057ea3d6a2fca42a0580e12aea, with debug_info, not stripped",
+      "is_ELF_64_bit_x86_64_dynamic": true
+    },
+    "ldd": {
+      "exit_code": 0,
+      "missing_count": 0,
+      "ok": true
+    }
+  },
+  "permissions_and_disk": {
+    "scan_observed_utc": "2026-12-25T14:05:28Z",
+    "permission_normalization_performed": false,
+    "normalization_reason": "No world-writable or setuid/setgid regular file or directory found; secure extraction modes retained.",
+    "world_writable_regular_file_or_directory_count": 0,
+    "world_writable_paths": [],
+    "setuid_or_setgid_regular_file_or_directory_count": 0,
+    "setuid_or_setgid_paths": [],
+    "regular_file_mode_counts": {
+      "0600": 3907,
+      "0700": 116
+    },
+    "directory_mode_counts_including_root": {
+      "0700": 262
+    },
+    "regular_file_count": 4023,
+    "symlink_count": 1049,
+    "other_entry_count": 0,
+    "directory_count_including_root": 262,
+    "non_directory_entry_count_regular_plus_symlink": 5072,
+    "python_bytecode_cache_pyc_count_after_validation": 64,
+    "archive_vs_deployed_note": "Extracted payload gained Python bytecode cache files while executing required import validations; all remain inside verified runtime and are world-writable/setid-free.",
+    "du_sb_bytes_before_manifest": 140344342,
+    "du_sb_exit_code": 0,
+    "du_sh_human_before_manifest": "144M",
+    "du_sh_exit_code": 0,
+    "manifest_write_follows_disk_measurement": true
+  },
+  "unverified_items": [
+    "M3 real sign/package execution and OTAtools/PAC/SPRD/TimePrice workflows were intentionally not started by this runtime-deployment task.",
+    "Functional test suites for optional native extension modules beyond required stdlib imports were not executed; all deployed ELF files were nevertheless inspected for GLIBC symbol-version requirements.",
+    "No system package, PATH, shared cache, network, or firmware changes were made."
+  ]
+}
