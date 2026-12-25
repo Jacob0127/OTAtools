@@ -7,8 +7,18 @@
   "android_sdk": 37,
   "soc": "sharkl5pro",
   "verified": true,
-  "verified_scope": ["full", "upgrade_delta"],
-  "supported_operations": ["full", "upgrade_delta"],
+  "verified_scope": [
+    "full",
+    "upgrade_delta",
+    "downgrade_wipe",
+    "downgrade_keep"
+  ],
+  "supported_operations": [
+    "full",
+    "upgrade_delta",
+    "downgrade_wipe",
+    "downgrade_keep"
+  ],
   "profile_facts": {
     "android_release": 17,
     "android_sdk": 37,
@@ -154,18 +164,42 @@
       "sha256": "cc775e37c07c57f9f33bb5dced6a43b10ff8ee7e5bdb23d8fbbc440d698f53ca"
     },
     "supporting_tools": {
-      "target_files_from_pac": {"relative_path": "build/make/tools/releasetools/target_files_from_pac", "size_bytes": 37778, "sha256": "d43d09b5e92f83d8e7a367df2144d2b4447b9d0122c2d59a698d0c49ed5901cc"},
-      "ota_from_target_files": {"relative_path": "out/host/linux-x86/bin/ota_from_target_files", "size_bytes": 25155452, "sha256": "142ec52db431f9f13f1eabd4277acf6c5d0156553ea92b5e1d67b6edfa888ab8"},
-      "add_img_to_target_files": {"relative_path": "out/host/linux-x86/bin/add_img_to_target_files", "size_bytes": 25197009, "sha256": "7c08bb01289c3bfc385d816ea669db3f3ae9f17ed2d0b9b63be7989d6587dbc7"},
-      "avbtool": {"relative_path": "out/host/linux-x86/bin/avbtool", "size_bytes": 22921531, "sha256": "e32e02591c36e4c2871578c3f57f377766b1366f84e6197b4cfb7f34c63fa6d5"},
-      "delta_generator": {"relative_path": "out/host/linux-x86/bin/delta_generator", "size_bytes": 14403456, "sha256": null, "status": "executed by real ota_from_target_files runs; standalone binary hash was not recorded before job tool copy cleanup"}
+      "target_files_from_pac": {
+        "relative_path": "build/make/tools/releasetools/target_files_from_pac",
+        "size_bytes": 37778,
+        "sha256": "d43d09b5e92f83d8e7a367df2144d2b4447b9d0122c2d59a698d0c49ed5901cc"
+      },
+      "ota_from_target_files": {
+        "relative_path": "out/host/linux-x86/bin/ota_from_target_files",
+        "size_bytes": 25155452,
+        "sha256": "142ec52db431f9f13f1eabd4277acf6c5d0156553ea92b5e1d67b6edfa888ab8"
+      },
+      "add_img_to_target_files": {
+        "relative_path": "out/host/linux-x86/bin/add_img_to_target_files",
+        "size_bytes": 25197009,
+        "sha256": "7c08bb01289c3bfc385d816ea669db3f3ae9f17ed2d0b9b63be7989d6587dbc7"
+      },
+      "avbtool": {
+        "relative_path": "out/host/linux-x86/bin/avbtool",
+        "size_bytes": 22921531,
+        "sha256": "e32e02591c36e4c2871578c3f57f377766b1366f84e6197b4cfb7f34c63fa6d5"
+      },
+      "delta_generator": {
+        "relative_path": "out/host/linux-x86/bin/delta_generator",
+        "size_bytes": 14403456,
+        "sha256": null,
+        "status": "executed by real ota_from_target_files runs; standalone binary hash was not recorded before job tool copy cleanup"
+      }
     },
     "independent_signature_verifier": {
       "name": "check_ota_package_signature",
       "source": "read-only A17 project artifact split_build_otatools.zip extracted bin/check_ota_package_signature into job/verifier",
       "size_bytes": 24719502,
       "sha256": "91a3b81abfe2702d9a938613d833fdbb7caadcaf4b3b0c039653e1d391b8d893",
-      "verified_outputs": ["full", "upgrade_delta"],
+      "verified_outputs": [
+        "full",
+        "upgrade_delta"
+      ],
       "removed_after_run": true
     },
     "fixed_argv_shapes": {
@@ -196,9 +230,12 @@
       "cwd": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/tools/A17_otatools",
       "argv_without_key_material": [
         "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/tools/A17_otatools/build/make/tools/releasetools/ota_from_pac_files",
-        "-p", "sharkl5pro",
-        "-k", "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/key_overlay/releasekey",
-        "-t", "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V02_20261205.pac",
+        "-p",
+        "sharkl5pro",
+        "-k",
+        "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/key_overlay/releasekey",
+        "-t",
+        "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V02_20261205.pac",
         "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/out/full_T1057_V02_20261205.zip"
       ],
       "stdout_log": "logs/full.stdout",
@@ -215,10 +252,14 @@
       "cwd": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/tools/A17_otatools",
       "argv_without_key_material": [
         "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/tools/A17_otatools/build/make/tools/releasetools/ota_from_pac_files",
-        "-p", "sharkl5pro",
-        "-k", "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/key_overlay/releasekey",
-        "-b", "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V01_20261126.pac",
-        "-t", "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V02_20261205.pac",
+        "-p",
+        "sharkl5pro",
+        "-k",
+        "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/key_overlay/releasekey",
+        "-b",
+        "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V01_20261126.pac",
+        "-t",
+        "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V02_20261205.pac",
         "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/out/diff_T1057_V01toV02.zip"
       ],
       "direction": "V01_20261126 -> V02_20261205",
@@ -226,9 +267,96 @@
       "stderr_log": "logs/diff.stderr",
       "output_id": "upgrade_delta"
     },
-    "downgrade_wipe": {"status": "unverified", "verified": false, "executed": false},
-    "downgrade_keep": {"status": "unverified", "verified": false, "executed": false},
-    "device_flash_or_install": {"status": "unverified", "verified": false, "executed": false}
+    "downgrade_wipe": {
+      "status": "verified",
+      "verified": true,
+      "supported": true,
+      "generated_verified": true,
+      "semantic_verified": true,
+      "executed": true,
+      "rc": 0,
+      "elapsed_seconds": 275.37,
+      "started_local": "2026-12-25 20:41:32 +0800",
+      "finished_local": "2026-12-25 20:46:08 +0800",
+      "cwd": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/tools/A17_otatools",
+      "output_id": "downgrade_wipe",
+      "direction": "V02_20261205 -> V01_20261126",
+      "argv_without_key_material": [
+        "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/tools/A17_otatools/build/make/tools/releasetools/ota_from_pac_files",
+        "-p",
+        "sharkl5pro",
+        "-k",
+        "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/key_overlay/releasekey",
+        "-d",
+        "-b",
+        "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V02_20261205.pac",
+        "-t",
+        "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V01_20261126.pac",
+        "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/out/downgrade_wipe_T1057_V02toV01.zip"
+      ],
+      "wrapper_flag": "-d",
+      "inner_ota_option": "--downgrade",
+      "extra_forbidden_flags_absent": [
+        "-w",
+        "-r",
+        "-s",
+        "-x"
+      ],
+      "stdout_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/logs/build.stdout",
+      "stderr_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/logs/build.stderr",
+      "stdout_size_bytes": 131194,
+      "stdout_sha256": "9b8bd96eeb907bf68bed095fcb32a6c2dda2ae68dcadac4194a3251651493de4",
+      "stderr_size_bytes": 690087,
+      "stderr_sha256": "1afccecedfe0a6a84af14d6624419cd9918ea0282fed9cb67fadde909bef044a"
+    },
+    "downgrade_keep": {
+      "status": "verified",
+      "verified": true,
+      "supported": true,
+      "generated_verified": true,
+      "semantic_verified": true,
+      "executed": true,
+      "rc": 0,
+      "elapsed_seconds": 278.07,
+      "started_local": "2026-12-25 20:47:28 +0800",
+      "finished_local": "2026-12-25 20:52:06 +0800",
+      "cwd": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/tools/A17_otatools",
+      "output_id": "downgrade_keep",
+      "direction": "V02_20261205 -> V01_20261126",
+      "argv_without_key_material": [
+        "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/tools/A17_otatools/build/make/tools/releasetools/ota_from_pac_files",
+        "-p",
+        "sharkl5pro",
+        "-k",
+        "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/key_overlay/releasekey",
+        "-o",
+        "-b",
+        "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V02_20261205.pac",
+        "-t",
+        "/work/work1/xiaowei/OTAtools/A17_otatools/T1057/T1057_B17_V01_20261126.pac",
+        "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/out/downgrade_keep_T1057_V02toV01.zip"
+      ],
+      "wrapper_flag": "-o",
+      "inner_ota_option": "--override_timestamp",
+      "extra_forbidden_flags_absent": [
+        "-d",
+        "-w",
+        "-r",
+        "-s",
+        "-x"
+      ],
+      "stdout_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/logs/build.stdout",
+      "stderr_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/logs/build.stderr",
+      "stdout_size_bytes": 131203,
+      "stdout_sha256": "8e0b2a0014da354b52d91b8b001227843143eb35a01908f7d8f283e2e46f606f",
+      "stderr_size_bytes": 690082,
+      "stderr_sha256": "60a9cfa144d42f834d3fea66cdcebc052e8f33b1626cab007f8cc59d4323b3ca"
+    },
+    "device_flash_or_install": {
+      "status": "unverified",
+      "verified": false,
+      "executed": false
+    }
   },
   "outputs": {
     "full": {
@@ -242,7 +370,14 @@
       "zip_test_rc": 0,
       "zip_test_elapsed_seconds": 16.28,
       "zip_entry_count": 6,
-      "zip_entries": ["META-INF/com/android/metadata", "META-INF/com/android/metadata.pb", "care_map.pb", "payload.bin", "payload_properties.txt", "META-INF/com/android/otacert"],
+      "zip_entries": [
+        "META-INF/com/android/metadata",
+        "META-INF/com/android/metadata.pb",
+        "care_map.pb",
+        "payload.bin",
+        "payload_properties.txt",
+        "META-INF/com/android/otacert"
+      ],
       "ota_type": "AB",
       "pre_device": "T1057",
       "post_sdk_level": 37,
@@ -250,7 +385,11 @@
       "post_build_incremental": "20261205",
       "post_security_patch_level": "2026-11-05",
       "post_timestamp": 1796465228,
-      "payload_properties": {"FILE_SIZE": 4032989171, "METADATA_SIZE": 164050, "contains_FILE_HASH_and_METADATA_HASH": true},
+      "payload_properties": {
+        "FILE_SIZE": 4032989171,
+        "METADATA_SIZE": 164050,
+        "contains_FILE_HASH_and_METADATA_HASH": true
+      },
       "embedded_otacert_sha256_fingerprint": "0E:C6:34:D0:5B:04:AC:10:3E:1B:7B:13:51:3C:49:49:40:8F:4B:2F:B6:69:A1:29:7A:8F:F9:0B:10:84:E6:14",
       "signature_verification_rc": 0,
       "signature_verification_elapsed_seconds": 33.14,
@@ -270,7 +409,14 @@
       "zip_test_rc": 0,
       "zip_test_elapsed_seconds": 0.49,
       "zip_entry_count": 6,
-      "zip_entries": ["META-INF/com/android/metadata", "META-INF/com/android/metadata.pb", "care_map.pb", "payload.bin", "payload_properties.txt", "META-INF/com/android/otacert"],
+      "zip_entries": [
+        "META-INF/com/android/metadata",
+        "META-INF/com/android/metadata.pb",
+        "care_map.pb",
+        "payload.bin",
+        "payload_properties.txt",
+        "META-INF/com/android/otacert"
+      ],
       "ota_type": "AB",
       "pre_device": "T1057",
       "pre_build": "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261126:user/release-keys",
@@ -280,7 +426,11 @@
       "post_sdk_level": 37,
       "post_security_patch_level": "2026-11-05",
       "post_timestamp": 1796465228,
-      "payload_properties": {"FILE_SIZE": 102341731, "METADATA_SIZE": 7029220, "contains_FILE_HASH_and_METADATA_HASH": true},
+      "payload_properties": {
+        "FILE_SIZE": 102341731,
+        "METADATA_SIZE": 7029220,
+        "contains_FILE_HASH_and_METADATA_HASH": true
+      },
       "embedded_otacert_sha256_fingerprint": "0E:C6:34:D0:5B:04:AC:10:3E:1B:7B:13:51:3C:49:49:40:8F:4B:2F:B6:69:A1:29:7A:8F:F9:0B:10:84:E6:14",
       "signature_verification_rc": 0,
       "signature_verification_elapsed_seconds": 1.33,
@@ -296,6 +446,195 @@
         "comparison_only": true,
         "reference_code_not_executed_or_copied": true
       }
+    },
+    "downgrade_wipe": {
+      "operation": "downgrade_wipe",
+      "status": "verified",
+      "path": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/out/downgrade_wipe_T1057_V02toV01.zip",
+      "mode": "600",
+      "size_bytes": 96316004,
+      "mtime_local": "2026-12-25 20:46:05.084260016 +0800",
+      "sha256": "a4ce8952952fa84c1da8e96ed7c7bdffaa470a92606e44edfaa982a9d010f5b0",
+      "sha256_after_cleanup_confirmed": true,
+      "sha256sum_rc": 0,
+      "sha256sum_elapsed_seconds": 0.45,
+      "sha256sum_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/logs/output_hash.stdout",
+      "zip_test_rc": 0,
+      "zip_test_elapsed_seconds": 0.4,
+      "zip_test_result": "No errors detected",
+      "zip_test_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/logs/zip_test.stdout",
+      "zip_test_log_sha256": "f6202600518aa736fed6eab2c9b0ff1b94d0a9efb3c8be245cf9806da1353a15",
+      "zip_entry_count": 6,
+      "zip_entries": [
+        "META-INF/com/android/metadata",
+        "META-INF/com/android/metadata.pb",
+        "care_map.pb",
+        "payload.bin",
+        "payload_properties.txt",
+        "META-INF/com/android/otacert"
+      ],
+      "metadata_source": "META-INF/com/android/metadata",
+      "metadata_fields": {
+        "ota_type": "AB",
+        "pre_device": "T1057",
+        "post_sdk_level": 37,
+        "pre_build": "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261205:user/release-keys",
+        "pre_build_incremental": "20261205",
+        "post_build": "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261126:user/release-keys",
+        "post_build_incremental": "20261126",
+        "post_security_patch_level": "2026-11-05",
+        "ota_downgrade": "yes",
+        "ota_wipe": "yes"
+      },
+      "payload_evidence": {
+        "magic_ascii": "CrAU",
+        "magic_hex": "43724155",
+        "format_version": 2,
+        "header_bytes": 24,
+        "manifest_size": 7031587,
+        "metadata_signature_size": 267,
+        "metadata_prefix_size": 7031611,
+        "payload_entry_compression": "stored",
+        "payload_manifest_sha256": "cb98c4ed3ab13d524399247c19f20e0590ff0b8513776eda6e4f7defac7074a9",
+        "care_map_pb_bytes": 869,
+        "care_map_pb_sha256": "7c7cd0cbaf09a7df27de7267c2f5f1ddeda46ae0f6e4a7985725886955171ed6",
+        "payload_properties_common": {
+          "FILE_SIZE": 96308744,
+          "METADATA_SIZE": 7031611,
+          "FILE_HASH": "93pM83Z3gwpQEGerU8jkHYZvaAN7UGvLaXbtLst4WfE=",
+          "METADATA_HASH": "4dI1ZzztQRSLMHBWSpAfPGqPNhtUoyhHwJovUCKt70c="
+        },
+        "payload_properties": {
+          "FILE_SIZE": 96308744,
+          "METADATA_SIZE": 7031611,
+          "FILE_HASH": "93pM83Z3gwpQEGerU8jkHYZvaAN7UGvLaXbtLst4WfE=",
+          "METADATA_HASH": "4dI1ZzztQRSLMHBWSpAfPGqPNhtUoyhHwJovUCKt70c=",
+          "POWERWASH": "1"
+        }
+      },
+      "metadata_pb": {
+        "entry": "META-INF/com/android/metadata.pb",
+        "size_bytes": 2208,
+        "sha256": "6c7cae5c4a450a44cc288a1df03cb2fb2fb78a0495e616ca4daffde35a9a5648"
+      },
+      "semantic_verified": true,
+      "semantic_basis": "actual metadata ota-downgrade=yes and ota-wipe=yes; payload_properties POWERWASH=1",
+      "embedded_otacert_sha256_fingerprint": "0E:C6:34:D0:5B:04:AC:10:3E:1B:7B:13:51:3C:49:49:40:8F:4B:2F:B6:69:A1:29:7A:8F:F9:0B:10:84:E6:14",
+      "embedded_otacert_spki_sha256": "cdc3a3fa84e8f8b559dc2ea66bccc2c7855ef3e922cf1f29d528dae94f52b5af",
+      "certificate_matches_inputs_and_project_release_key": true,
+      "signature_verification_rc": 0,
+      "signature_verification_elapsed_seconds": 1.12,
+      "signature_verification_started_local": "2026-12-25 20:46:51 +0800",
+      "signature_verification_finished_local": "2026-12-25 20:46:52 +0800",
+      "whole_package_signature": "VERIFIED",
+      "payload_signatures": "VERIFIED",
+      "whole_package_marker_regex": "^Whole package signature VERIFIED$",
+      "payload_marker_regex": "^Payload signatures VERIFIED$",
+      "signed_data_sha256_digest": "3b885c1e87781ceec4f908557cacb8b9039fbb8039f072ed33c1c4f47ac05eeb",
+      "verification_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/logs/verify.stdout",
+      "verification_log_sha256": "479a9483924b01bd2f4c84c0cb3c559f24805b8eb770ab9fc788911b31f4d0ae",
+      "inspection_check_count": 20,
+      "inspection_failed_checks": 0,
+      "structural_pass": true,
+      "semantic_pass": true,
+      "result_manifest": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/manifests/result.json",
+      "result_manifest_sha256": "0fc4c6aefa027ccf3cd9bc4f82ffbadf7710f701d2e58b9da0e092acdfedb7a8",
+      "package_inspection": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/manifests/package_inspection.json",
+      "package_inspection_sha256": "5458bfcbf6280d1285b399c039f6e2b51d17abaf16b12cd5a3b418a6257736a5"
+    },
+    "downgrade_keep": {
+      "operation": "downgrade_keep",
+      "status": "verified",
+      "path": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/out/downgrade_keep_T1057_V02toV01.zip",
+      "mode": "600",
+      "size_bytes": 96315977,
+      "mtime_local": "2026-12-25 20:52:04.949806378 +0800",
+      "sha256": "c2f7a9579b9eeb9b9fa2d9c2ac6d040ff9fa9976d18043406887b8bdefde3523",
+      "sha256_after_cleanup_confirmed": true,
+      "sha256sum_rc": 0,
+      "sha256sum_elapsed_seconds": 0.44,
+      "sha256sum_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/logs/output_hash.stdout",
+      "zip_test_rc": 0,
+      "zip_test_elapsed_seconds": 0.4,
+      "zip_test_result": "No errors detected",
+      "zip_test_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/logs/zip_test.stdout",
+      "zip_test_log_sha256": "61e972c35b178feb432d88793fa0d5ada9d747410d8475786bbc7ecceee8fd0d",
+      "zip_entry_count": 6,
+      "zip_entries": [
+        "META-INF/com/android/metadata",
+        "META-INF/com/android/metadata.pb",
+        "care_map.pb",
+        "payload.bin",
+        "payload_properties.txt",
+        "META-INF/com/android/otacert"
+      ],
+      "metadata_source": "META-INF/com/android/metadata",
+      "metadata_fields": {
+        "ota_type": "AB",
+        "pre_device": "T1057",
+        "post_sdk_level": 37,
+        "pre_build": "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261205:user/release-keys",
+        "pre_build_incremental": "20261205",
+        "post_build": "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261126:user/release-keys",
+        "post_build_incremental": "20261126",
+        "post_security_patch_level": "2026-11-05",
+        "ota_downgrade": "yes",
+        "ota_wipe": null
+      },
+      "payload_evidence": {
+        "magic_ascii": "CrAU",
+        "magic_hex": "43724155",
+        "format_version": 2,
+        "header_bytes": 24,
+        "manifest_size": 7031587,
+        "metadata_signature_size": 267,
+        "metadata_prefix_size": 7031611,
+        "payload_entry_compression": "stored",
+        "payload_manifest_sha256": "cb98c4ed3ab13d524399247c19f20e0590ff0b8513776eda6e4f7defac7074a9",
+        "care_map_pb_bytes": 869,
+        "care_map_pb_sha256": "7c7cd0cbaf09a7df27de7267c2f5f1ddeda46ae0f6e4a7985725886955171ed6",
+        "payload_properties_common": {
+          "FILE_SIZE": 96308744,
+          "METADATA_SIZE": 7031611,
+          "FILE_HASH": "93pM83Z3gwpQEGerU8jkHYZvaAN7UGvLaXbtLst4WfE=",
+          "METADATA_HASH": "4dI1ZzztQRSLMHBWSpAfPGqPNhtUoyhHwJovUCKt70c="
+        },
+        "payload_properties": {
+          "FILE_SIZE": 96308744,
+          "METADATA_SIZE": 7031611,
+          "FILE_HASH": "93pM83Z3gwpQEGerU8jkHYZvaAN7UGvLaXbtLst4WfE=",
+          "METADATA_HASH": "4dI1ZzztQRSLMHBWSpAfPGqPNhtUoyhHwJovUCKt70c="
+        }
+      },
+      "metadata_pb": {
+        "entry": "META-INF/com/android/metadata.pb",
+        "size_bytes": 2206,
+        "sha256": "5e8583fad7703cd5b69f3e062e43ad92493caa58da38e2aceae49a5245e1fab8"
+      },
+      "semantic_verified": true,
+      "semantic_basis": "actual metadata ota-downgrade=yes and ota-wipe absent; payload_properties POWERWASH absent",
+      "embedded_otacert_sha256_fingerprint": "0E:C6:34:D0:5B:04:AC:10:3E:1B:7B:13:51:3C:49:49:40:8F:4B:2F:B6:69:A1:29:7A:8F:F9:0B:10:84:E6:14",
+      "embedded_otacert_spki_sha256": "cdc3a3fa84e8f8b559dc2ea66bccc2c7855ef3e922cf1f29d528dae94f52b5af",
+      "certificate_matches_inputs_and_project_release_key": true,
+      "signature_verification_rc": 0,
+      "signature_verification_elapsed_seconds": 1.12,
+      "signature_verification_started_local": "2026-12-25 20:52:38 +0800",
+      "signature_verification_finished_local": "2026-12-25 20:52:39 +0800",
+      "whole_package_signature": "VERIFIED",
+      "payload_signatures": "VERIFIED",
+      "whole_package_marker_regex": "^Whole package signature VERIFIED$",
+      "payload_marker_regex": "^Payload signatures VERIFIED$",
+      "signed_data_sha256_digest": "e9010eb30c83915ee8d6cbd2c7a52d700f08745dc2ccae95cbff72fe53b8922b",
+      "verification_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/logs/verify.stdout",
+      "verification_log_sha256": "949eee8806cf9ad6faf7aece92ade020d51d13aa3bf7e3925d8cae94c6b847e5",
+      "inspection_check_count": 20,
+      "inspection_failed_checks": 0,
+      "structural_pass": true,
+      "semantic_pass": true,
+      "result_manifest": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/manifests/result.json",
+      "result_manifest_sha256": "aed000bffac42167c620e3db3dd61b8c5344a1e6ef184d1cb198e4ff801d0085",
+      "package_inspection": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/manifests/package_inspection.json",
+      "package_inspection_sha256": "211e22955c1cd1cdf97e781941393da4c780f9758bd8419b55bd97a2e4f9a681"
     }
   },
   "cleanup": {
@@ -305,7 +644,11 @@
     "temporary_tool_copy_removed": true,
     "independent_verifier_removed": true,
     "staging_cache_tmp_home_bin_removed": true,
-    "retained_top_level": ["logs", "manifests", "out"],
+    "retained_top_level": [
+      "logs",
+      "manifests",
+      "out"
+    ],
     "original_readonly_key_inputs_retained": true,
     "a16_job_retained": true,
     "cleanup_log": "logs/cleanup.txt",
@@ -313,8 +656,8 @@
     "cleanup_note": "Initial removal of the job-owned tool copy hit its self-imposed read-only directory modes; owner write was restored only inside that job copy and it was then removed. Final cleanup log is clean."
   },
   "residual_risks_and_unverified": [
-    "No device flash, install, data wipe, rollback, or post-flash acceptance was executed.",
-    "Downgrade wipe and downgrade keep are unverified and were not generated or executed.",
+    "No device flash, install, on-device data wipe/keep execution, rollback, or post-flash acceptance was executed.",
+    "Downgrade wipe and keep packages were generated and verified at ZIP/AB/signature/direction/exact metadata semantic level; actual device wipe/keep behavior remains unverified.",
     "sourced=false: no source envsetup, lunch, make, or clean was run.",
     "Configured project build_variant is userdebug while both selected PACs actual build properties and flavor are user; device acceptance remains unverified.",
     "No regular A17 tools_archive was used; expanded prebuilt directory was copied into the job and removed after success.",
@@ -341,35 +684,169 @@
       "platform": "sprd",
       "android_major": 17,
       "soc": "sharkl5pro",
-      "source_project": {"value": "/work/work1/xiaowei/4_sprd17", "status": "project root observed; sourced=false"},
-      "sys_dir": {"value": null, "status": "unverified as an M1 field"},
-      "out_dir": {"value": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/out", "status": "verified evidence output directory only; immutable and not a future write target"},
-      "lunch": {"value": "ums512_full_64only_k618-rr-userdebug-gms", "sourced": false, "status": "existing config/log fact; not executed"},
-      "tools_archive": {"value": null, "status": "unverified; expanded prebuilt directory source only"},
+      "source_project": {
+        "value": "/work/work1/xiaowei/4_sprd17",
+        "status": "project root observed; sourced=false"
+      },
+      "sys_dir": {
+        "value": null,
+        "status": "unverified as an M1 field"
+      },
+      "out_dir": {
+        "value": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/out",
+        "status": "verified evidence output directory only; immutable and not a future write target"
+      },
+      "lunch": {
+        "value": "ums512_full_64only_k618-rr-userdebug-gms",
+        "sourced": false,
+        "status": "existing config/log fact; not executed"
+      },
+      "tools_archive": {
+        "value": null,
+        "status": "unverified; expanded prebuilt directory source only"
+      },
       "key_dir": "/work/work1/xiaowei/4_sprd17/SYS/vendor/sprd/release/apk_key",
-      "jobs": {"value": null, "status": "unverified"},
-      "min_free_bytes": {"value": null, "status": "unverified"},
-      "supported_operations": ["full", "upgrade_delta"],
+      "jobs": {
+        "value": null,
+        "status": "unverified"
+      },
+      "min_free_bytes": {
+        "value": null,
+        "status": "unverified"
+      },
+      "supported_operations": [
+        "full",
+        "upgrade_delta",
+        "downgrade_wipe",
+        "downgrade_keep"
+      ],
       "verified": true,
-      "verified_scope": ["full", "upgrade_delta"],
+      "verified_scope": [
+        "full",
+        "upgrade_delta",
+        "downgrade_wipe",
+        "downgrade_keep"
+      ],
       "toolchain": {
         "toolchain_version": 1,
         "tools_dir": "/work/work1/xiaowei/OTAtools/A17_otatools",
-        "executable": {"path": "{tools_dir}/build/make/tools/releasetools/ota_from_pac_files", "sha256": "cc775e37c07c57f9f33bb5dced6a43b10ff8ee7e5bdb23d8fbbc440d698f53ca"},
-        "cwd": {"actual_value": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/tools/A17_otatools", "status": "removed after verified run; outside M1 v1 permitted template and cannot be reused"},
+        "executable": {
+          "path": "{tools_dir}/build/make/tools/releasetools/ota_from_pac_files",
+          "sha256": "cc775e37c07c57f9f33bb5dced6a43b10ff8ee7e5bdb23d8fbbc440d698f53ca"
+        },
+        "cwd": {
+          "actual_value": "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/tools/A17_otatools",
+          "status": "removed after verified run; outside M1 v1 permitted template and cannot be reused"
+        },
         "key_prefix": "releasekey",
-        "outputs": {"full": "{out_dir}/full_T1057_V02_20261205.zip", "upgrade_delta": "{out_dir}/diff_T1057_V01toV02.zip"},
-        "write_dirs": ["{out_dir}"]
+        "outputs": {
+          "full": "{out_dir}/full_T1057_V02_20261205.zip",
+          "upgrade_delta": "{out_dir}/diff_T1057_V01toV02.zip"
+        },
+        "write_dirs": [
+          "{out_dir}"
+        ]
       }
     },
-    "fixed_argv_check": {"full_matches_verified_public_cli_shape": true, "upgrade_delta_matches_verified_public_cli_shape": true},
+    "fixed_argv_check": {
+      "full_matches_verified_public_cli_shape": true,
+      "upgrade_delta_matches_verified_public_cli_shape": true,
+      "downgrade_wipe_matches_authorized_fixed_argv_shape": true,
+      "downgrade_keep_matches_authorized_fixed_argv_shape": true
+    },
     "fill_guidance": [
       "Consume the verified facts and verified_scope from this handoff; do not pass this envelope directly to strict M1 v1 load_profile.",
-      "Keep supported_operations limited to full and upgrade_delta; downgrade fields remain unverified.",
+      "supported_operations and verified_scope now include full, upgrade_delta, downgrade_wipe, and downgrade_keep; device_flash_or_install and device-level behavior remain unverified.",
       "For future execution create a new authorized a17 job, job-local read-only tool copy, job-private mktemp wrapper and job-private key overlay.",
-      "Do not use the retained evidence out directory as a mutable future out_dir."
+      "Do not use either retained evidence out directory (the 2026-12-25 1921 baseline job or the 2026-12-25 200326 downgrade job) as a mutable future out_dir."
     ]
   },
-  "remote_evidence_documents": ["/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/manifests/a17-real-result.json"],
-  "local_evidence_document": "docs/evidence/2026-12-25-a17-t1057-real-chain.md"
+  "remote_evidence_documents": [
+    "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/manifests/a17-real-result.json",
+    "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/manifests/a17-downgrade-result.json",
+    "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/manifests/result.json",
+    "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/manifests/result.json",
+    "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/preflight/input_facts.json",
+    "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/logs/cleanup.txt",
+    "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/preflight/m3_readonly_inventory.txt"
+  ],
+  "local_evidence_document": "docs/evidence/2026-12-25-a17-t1057-real-chain.md",
+  "downgrade_verification": {
+    "job_id": "a17-downgrade-20261225-200326",
+    "job_root": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326",
+    "created_new": true,
+    "writes_confined_to_job": true,
+    "environment": "Orca environment 226",
+    "machine_name": "androidserver",
+    "platform_host": "linux",
+    "class_subdirectories": {
+      "downgrade_wipe": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe",
+      "downgrade_keep": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep"
+    },
+    "tools_copy": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/tools/A17_otatools",
+    "key_overlay": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/key_overlay/releasekey",
+    "direction_gate": "V02_20261205 -> V01_20261126",
+    "input_facts_gate": "PASS 25/25",
+    "input_facts": {
+      "v01_system_build_prop_sha256": "bb90cb11ccfd666c78e619922027ef7e342dc06cf63dbfce6359d02b36f27007",
+      "v02_system_build_prop_sha256": "66f1c191b30e0943df2ac4929967edd440ab14ee97c5098d4d44dac697f9993b",
+      "device": "T1057",
+      "android": "17",
+      "sdk": 37,
+      "type": "user",
+      "tags": "release-keys",
+      "flavor": "ussi_arm64_full_64only-user",
+      "v01_incremental": "20261126",
+      "v02_incremental": "20261205",
+      "v01_build_date_utc": 1795598396,
+      "v02_build_date_utc": 1796465228,
+      "embedded_public_cert_fp": "0E:C6:34:D0:5B:04:AC:10:3E:1B:7B:13:51:3C:49:49:40:8F:4B:2F:B6:69:A1:29:7A:8F:F9:0B:10:84:E6:14"
+    },
+    "key_pair_gate": "PASS; public SPKI and certificate fingerprint match inputs and prior A17",
+    "semantic_gate": {
+      "source_wrapper_sha256": "cc775e37c07c57f9f33bb5dced6a43b10ff8ee7e5bdb23d8fbbc440d698f53ca",
+      "d_maps_to": "--downgrade -> ota-downgrade=yes and enforced ota-wipe=yes",
+      "o_maps_to": "--override_timestamp -> ota-downgrade=yes without enforced ota-wipe=yes",
+      "result": "PASS",
+      "evidence": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/preflight/semantic_gate.txt",
+      "evidence_sha256": "482abfe720c9cfb549127dbe9b6272ac16786c6db16e74dc7f32cd3c51d2b6b6"
+    },
+    "cleanup": {
+      "cleanup_utc": "2026-12-25T12:53:15Z",
+      "key_overlay_removed": true,
+      "key_overlay_directory_exists": false,
+      "remaining_pk8_pem_key_jks_files_in_job": 0,
+      "remaining_releasekey_named_files_in_job": 0,
+      "secret_private_key_marker_log_files": 0,
+      "temporary_tool_copy_removed": true,
+      "independent_verifier_removed": true,
+      "staging_targets_removed": true,
+      "tmp_home_cache_bin_removed": true,
+      "original_readonly_key_inputs_retained": true,
+      "original_readonly_pac_inputs_retained": true,
+      "protected_old_A17_A16_jobs_before_after_cmp": "PASS",
+      "protected_old_jobs_inventory_before_and_after_sha256": "a4922408a28a2e5d5be4cfe14a133c1ecccd932a11828126e34ffee204e52099",
+      "cleanup_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/logs/cleanup.txt",
+      "cleanup_log_sha256": "9b130582b0617316e2ec8aeed805d1f5e509ba3d34fdf8d6a48b4b481c0769a1",
+      "retained_outputs": [
+        "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_wipe/out/downgrade_wipe_T1057_V02toV01.zip",
+        "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/downgrade_keep/out/downgrade_keep_T1057_V02toV01.zip"
+      ]
+    },
+    "result_manifest": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/manifests/a17-downgrade-result.json",
+    "result_manifest_size_bytes": 42238,
+    "result_manifest_sha256": "8826fc075da44c842bd80a22022b0a26d6a0457ddc9cc6d8d4a7901b47b60be5",
+    "post_cleanup_output_hash_log": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/logs/post_cleanup_outputs.sha256",
+    "post_cleanup_output_hash_log_sha256": "2b67963ca17e565d955d7d8b1cd467c778e97dc862e226f707bdf18f47eccd77",
+    "internal_attempt_notes": [
+      "Decode preflight script incorrectly tested the decoder ZIP output as a directory, stopped before V02, and auto-cleaned the overlay; the failure evidence is retained and corrected preflight decoded V02 rc 0.",
+      "Input inspector attempt1 looked only for ro.product.device in SYSTEM props; actual identity is ro.product.vendor.device. Overlay was auto-cleaned, attempt1 retained, corrected inspector PASS 25/25."
+    ]
+  },
+  "downgrade_evidence_document": "docs/evidence/2026-12-25-a17-t1057-downgrade.md",
+  "m3_evidence_documents": [
+    "docs/evidence/2026-12-25-m3-signature-verifier-and-python-inventory.md",
+    "docs/profiles/a17_ota_signature_verification_contract.json"
+  ],
+  "signature_verifier_contract": "docs/profiles/a17_ota_signature_verification_contract.json"
 }

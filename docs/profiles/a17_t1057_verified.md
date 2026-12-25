@@ -1,11 +1,12 @@
 # A17 T1057 verified profile 交接说明
 
-交接 JSON：docs/profiles/a17_t1057_verified.json（21,307 bytes，SHA-256
-794f4f863fa773e98edcc5800c54726591d0a8b73e669f7b542870dd13169a21）。
-其中 verified=true 的实测范围只包括 2026-12-25 在已确认 Orca environment 226
-（androidserver）上，对非 test 样本 V02 真实生成并验证的 full，以及对
-V01_20261126 → V02_20261205 真实生成并验证的 upgrade_delta。降级（wipe/keep）、
-刷机、清数据、真机安装验收均为 unverified/false，且没有执行。
+交接 JSON：docs/profiles/a17_t1057_verified.json（42,400 bytes，SHA-256
+e815df8710978d79ed442fdbe2772e89087a97594bd502d8a81c8b8c187b26eb）。
+verified_scope / supported_operations 为 full、upgrade_delta、downgrade_wipe、downgrade_keep：
+前两项保留 2026-12-25 在已确认 Orca environment 226（androidserver）上的历史真实验证事实；
+后两项是本轮 fresh job 对 V02_20261205 → V01_20261126 的实测产物：ZIP/AB/签名/方向均通过，
+并分别由实际 metadata 的 ota-downgrade=yes+ota-wipe=yes 与 ota-downgrade=yes+无 ota-wipe
+证明 wipe/keep 语义。刷机、安装、设备端实际 wipe/keep 行为与设备验收仍为 unverified，且没有执行。
 
 ## 可直接交给 M1/M2 的事实
 
@@ -26,8 +27,9 @@ V01_20261126 → V02_20261205 真实生成并验证的 upgrade_delta。降级（
   ota_from_target_files、add_img_to_target_files、avbtool 均来自原展开目录，并在 job
   只读副本上核对；独立验证器 check_ota_package_signature 的 SHA-256 为
   91a3b81abfe2702d9a938613d833fdbb7caadcaf4b3b0c039653e1d391b8d893。
-- full/upgrade_delta 固定公开 argv 形状与 M1 v1 planner 一致，且本次实测不含 -d/-o/-w
-  等降级或清数据开关。
+- 历史 full/upgrade_delta 固定公开 argv 形状与 M1 v1 planner 一致，当时不含 -d/-o/-w 等降级或
+  清数据开关。本轮两类降级另按架构师精确 argv 实测：-d 只映射 --downgrade，-o 只映射
+  --override_timestamp，两类均不含额外的 -w/-r/-s/-x；原 full/upgrade 证据没有改写。
 
 ## 本次真实 job 与输出
 
@@ -57,6 +59,41 @@ SHA-256 为 cdc3a3fa84e8f8b559dc2ea66bccc2c7855ef3e922cf1f29d528dae94f52b5af。
 最终整个 job 中 *.pk8、*.pem、*.key、*.jks 及 *releasekey* 命名文件计数为 0，原始只读
 key 输入仍在。
 
+## 2026-12-25 20:41–20:52 追加 downgrade_wipe/keep 真实验证
+
+fresh job：a17-downgrade-20261225-200326，绝对根
+/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/；两个独立子目录为
+downgrade_wipe/ 与 downgrade_keep/，各有独立 logs、out、manifests。job 创建为 700，所有本轮
+写入只在新 job 内；旧 A17 1921 job 与 A16 1820 job 只读，清理前后完整 inventory SHA-256 完全一致。
+
+门禁重新从实际解码 target ZIP 核对非 test V02/V01：SYSTEM build.prop SHA 与上一证据相同，
+均为 T1057 / Android 17 / SDK 37 / user / release-keys / ussi_arm64_full_64only-user /
+ro.board.platform=ums512；V02 incremental=20261205/date=1796465228 晚于 V01
+20261126/1795598396。两 PAC 内嵌公开证书与项目/OTAtools release key 的 programmatic pair
+和公开 fingerprint 均 PASS，无猜测 key 归属。源码/help 与历史成功工具 help 说明 -d → --downgrade、
+-o → --override_timestamp；实测产物验证了该语义。
+
+| 操作 | 固定标志 | 独立输出 | bytes | SHA-256 | 构建/签名验证 | 实际语义字段 |
+| --- | --- | --- | ---: | --- | --- | --- |
+| downgrade_wipe | -d | downgrade_wipe/out/downgrade_wipe_T1057_V02toV01.zip | 96,316,004 | a4ce8952952fa84c1da8e96ed7c7bdffaa470a92606e44edfaa982a9d010f5b0 | rc0 / 275.37 s；VERIFIED+VERIFIED / 1.12 s | ota-downgrade=yes、ota-wipe=yes；properties POWERWASH=1 |
+| downgrade_keep | -o | downgrade_keep/out/downgrade_keep_T1057_V02toV01.zip | 96,315,977 | c2f7a9579b9eeb9b9fa2d9c2ac6d040ff9fa9976d18043406887b8bdefde3523 | rc0 / 278.07 s；VERIFIED+VERIFIED / 1.12 s | ota-downgrade=yes、ota-wipe 字段不存在；无 POWERWASH |
+
+两输出均 mode 600、清理前后 SHA 一致、unzip -tq rc0、恰好 6 个标准 AB OTA entries、payload.bin
+magic CrAU/version2/stored、metadata signature 267 bytes；metadata pre-build V02 → post-build V01，
+SDK37，security patch 2026-11-05。共同 payload manifest SHA-256
+cb98c4ed3ab13d524399247c19f20e0590ff0b8513776eda6e4f7defac7074a9，而 META-INF/com/android/metadata.pb
+分别为 2208/2206 bytes，cert fingerprint 均为
+0E:C6:34:D0:5B:04:AC:10:3E:1B:7B:13:51:3C:49:49:40:8F:4B:2F:B6:69:A1:29:7A:8F:F9:0B:10:84:E6:14。
+独立 verifier signed-data digest：wipe 3b885c1e87781ceec4f908557cacb8b9039fbb8039f072ed33c1c4f47ac05eeb；
+keep e9010eb30c83915ee8d6cbd2c7a52d700f08745dc2ccae95cbff72fe53b8922b。
+
+最终清理：key_overlay、job 内工具副本、verifier、bin/tmp/home/cache、staging targets 已删除；
+*.pk8/*.pem/*.key/*.jks 与 *releasekey* 命名文件计数 0，私有 key marker 日志命中 0；原始只读
+key/PAC 输入与源工具仍在且 hash/mode/size 未变。保留两输出、独立脱敏日志/argv/cwd/耗时/manifest；
+汇总 manifest 为 job/manifests/a17-downgrade-result.json（42,238 bytes、SHA-256
+8826fc075da44c842bd80a22022b0a26d6a0457ddc9cc6d8d4a7901b47b60be5）。完整证据见
+docs/evidence/2026-12-25-a17-t1057-downgrade.md。
+
 ## M1 映射与不可伪造的 null/unverified
 
 JSON 不是可直接交给 strict M1 v1 load_profile 的窄 schema，而是与 A16 同样自描述的
@@ -72,6 +109,10 @@ verified-fact handoff。M1 无法如实表达或本次未核实的字段保持 n
    isolated tool copy、mktemp wrapper、job-private HOME/TMPDIR/cache 与短期 key overlay。
 5. 路径位于已确认 226 的 POSIX 文件系统；M1 本地 preflight 需要匹配的 POSIX 执行上下文。
 
-A17 真正已验证可变的部分只有 full 和 upgrade_delta。downgrade_wipe、
-downgrade_keep、device_flash_or_install 均明确标 verified=false、executed=false；不要用
-本次成功推导降级或真机可用性。
+A17 当前已验证支持的操作是 full、upgrade_delta、downgrade_wipe、downgrade_keep。
+downgrade 两项在生成、结构、签名、方向与实际 metadata wipe/keep 语义上 verified/supported=true；
+device_flash_or_install 与设备端实际行为仍 verified=false/unverified，不要由产物成功推导真机可用性。
+
+M3 只读补充见 docs/evidence/2026-12-25-m3-signature-verifier-and-python-inventory.md 与
+docs/profiles/a17_ota_signature_verification_contract.json：其中记录固定 verifier argv、精确成功
+markers、历史 A16/A17 日志哈希、Python 3.6.9（定向未发现 3.11+）与核心工具版本/哈希。

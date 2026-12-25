@@ -1,0 +1,165 @@
+{
+  "schema": "otatool.ota-signature-verification-contract.v1",
+  "generated_on": "2026-12-25",
+  "scope": "Redacted, read-only facts for A16/A17 OTA package signature verification and the Python/tool inventory on the already-confirmed Orca environment 226.",
+  "environment": {
+    "orca_environment": "226",
+    "confirmed_host": "androidserver",
+    "platform": "linux",
+    "access_rule": "Only Orca --environment 226; no direct SSH or other hosts."
+  },
+  "evidence_classes": {
+    "historical_success_evidence": [
+      "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/logs/full_verify.log",
+      "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/logs/diff_verify.log",
+      "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/logs/full_verify.log",
+      "/work/work1/xiaowei/ota_jobs/a17-20261225-1921-t1057/logs/diff_verify.log"
+    ],
+    "historical_raw_log_fact": "Each log records the package/certificate paths, lengths, SHA-256 signed-data digest, and the two exact VERIFIED lines below. Raw verifier logs did not capture cwd or a full environment snapshot.",
+    "current_readonly_recheck": [
+      "Re-read the four historical verifier logs and the prior verifier help/attempt1 logs without modifying either old job.",
+      "Extracted only bin/check_ota_package_signature from the read-only A17 split_build_otatools.zip into the current job's verifier directory and recomputed its size/hash/file type.",
+      "Ran the verifier with --help using job-local HOME/TMPDIR/cache and recorded rc 0 and argparse usage.",
+      "Inventoried Python candidates and system/core OTAtools file modes, versions, types and hashes with output confined to the current job."
+    ],
+    "not_yet_verified": [
+      "Exact historical cwd and complete environment variables for the A16 verifier run were not present in retained raw logs or the A16 manifest.",
+      "A17 prior narrative records cwd=job root and job-local HOME/TMP/path, but exact per-variable values were not captured in raw verifier logs.",
+      "No Python 3.11+ interpreter was found among the targeted PATH/system/parent-directory candidates; this is not a proof about every possible filesystem location.",
+      "Do not treat this verifier as an OTA generator: it is an independent signature-check executable only."
+    ]
+  },
+  "verifier": {
+    "basename": "check_ota_package_signature",
+    "source_archive_template": "{readonly_a17_project_root}/VND/out_merge/android_others_artifacts/ussi_arm64_full_64only-unisoc_release-userdebug-gms/split_build_otatools.zip",
+    "source_archive_observed_sha256": "fcab5332714fa8aa51d8b731d55a04469ee738bb268594bc03152066d5540c1d",
+    "source_archive_observed_size_bytes": 744032684,
+    "archive_entry": "bin/check_ota_package_signature",
+    "extraction_command_template": "unzip -jo {split_build_otatools_archive} bin/check_ota_package_signature -d {job_root}/verifier",
+    "extracted_in_job_path_template": "{job_root}/verifier/check_ota_package_signature",
+    "size_bytes": 24719502,
+    "sha256": "91a3b81abfe2702d9a938613d833fdbb7caadcaf4b3b0c039653e1d391b8d893",
+    "mode": "700 in job",
+    "file_type": "ELF 64-bit LSB shared object, x86-64, dynamically linked, stripped",
+    "ldd": "rc 0; no missing libraries",
+    "help_rc": 0,
+    "help_usage": "usage: check_ota_package_signature [-h] certificate package"
+  },
+  "fixed_argv": {
+    "order": ["verifier_executable", "public_certificate", "ota_package"],
+    "template": ["{job_root}/verifier/check_ota_package_signature", "{public_certificate_path}", "{ota_archive_path}"],
+    "option_rule": "No flags before the two positional arguments for verification; --help is only for read-only help probing.",
+    "historical_a17_full": ["{job_root}/verifier/check_ota_package_signature", "{job_root}/key_overlay/releasekey.x509.pem", "{job_root}/out/full_T1057_V02_20261205.zip"],
+    "historical_a17_upgrade_delta": ["{job_root}/verifier/check_ota_package_signature", "{job_root}/key_overlay/releasekey.x509.pem", "{job_root}/out/diff_T1057_V01toV02.zip"],
+    "historical_a16_full": ["{job_root}/verifier/check_ota_package_signature", "{readonly_a16_project_root}/SYS/vendor/sprd/release/apk_key/releasekey.x509.pem", "{job_root}/out/full_T817_V04_20261201.zip"],
+    "historical_a16_upgrade_delta": ["{job_root}/verifier/check_ota_package_signature", "{readonly_a16_project_root}/SYS/vendor/sprd/release/apk_key/releasekey.x509.pem", "{job_root}/out/diff_T817_V03toV04.zip"],
+    "evidence_note": "The A17 prior evidence explicitly records this positional command. A16 historical logs record the same certificate/output path shapes and the same verifier binary hash; A16 did not retain a separate argv file."
+  },
+  "execution_context": {
+    "recommended_cwd_template": "{job_root}",
+    "recommended_env": {
+      "HOME": "{job_root}/home",
+      "TMPDIR": "{job_root}/tmp",
+      "TEMP": "{job_root}/tmp",
+      "TMP": "{job_root}/tmp",
+      "XDG_CACHE_HOME": "{job_root}/cache",
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PATH_prefix": "{tools_copy}/out/host/linux-x86/bin"
+    },
+    "why_path_prefix_matters": "The first historical A17 full verification attempt verified the whole-package signature but then failed rc 1 while locating delta_generator. Prefixing the job-local out/host/linux-x86/bin made the same command pass rc 0.",
+    "historical_record_limits": {
+      "A17_prior_evidence": "Narrative records cwd as the job root and HOME/TMP/path as job-local; raw verify logs do not contain a cwd/env dump.",
+      "A16": "Raw logs and retained manifest do not capture cwd/env; recommended values above are a future contract, not a retroactive claim."
+    }
+  },
+  "success_contract": {
+    "required_exit_code": 0,
+    "required_output_markers": [
+      "^Whole package signature VERIFIED$",
+      "^Payload signatures VERIFIED$"
+    ],
+    "optional_digest_line_regex": "^Digest: ([0-9a-f]{64})$",
+    "historical_a16_log_suffix_regex": "^VERIFY_RC=0$",
+    "log_suffix_note": "A16 logs append VERIFY_RC=0; A17 stores rc separately in *.rc while its verifier log ends with Payload signatures VERIFIED. Accept either retained rc proof or the A16 log suffix, but never rely on the suffix alone.",
+    "failure_examples": ["Signature verification FAILED", "payload signatures FAILED", "non-zero rc", "missing delta_generator while PATH is incomplete"]
+  },
+  "embedded_otacert_check": {
+    "zip_entry": "META-INF/com/android/otacert",
+    "read_only_command_template": "unzip -p {ota_archive} META-INF/com/android/otacert | openssl x509 -noout -fingerprint -sha256",
+    "compare_to": "{public_release_certificate_sha256_fingerprint}",
+    "disclosure_rule": "Record only the public certificate SHA-256 fingerprint or public SPKI hash; never emit private-key content or passphrases.",
+    "historical_a17_fingerprint": "0E:C6:34:D0:5B:04:AC:10:3E:1B:7B:13:51:3C:49:49:40:8F:4B:2F:B6:69:A1:29:7A:8F:F9:0B:10:84:E6:14",
+    "historical_a16_fingerprint": "C8:BE:8F:C1:C5:E1:50:3F:CD:28:30:6D:21:F7:F1:FF:6E:4A:E4:F2:7B:35:AF:2D:09:8F:B0:CB:E8:70:D0:25"
+  },
+  "historical_results": {
+    "a16_full": {"rc": 0, "elapsed_seconds": 27.81, "signed_data_sha256": "788844b6392c608fa33064698696f972a2365889b07f3a9732e44b81e41c3650", "whole_package_signature": "VERIFIED", "payload_signatures": "VERIFIED"},
+    "a16_upgrade_delta": {"rc": 0, "elapsed_seconds": 1.03, "signed_data_sha256": "b5eec6c16612009625197a7023fbec7a76ec507f9fc6f5b6b4d16a062b039519", "whole_package_signature": "VERIFIED", "payload_signatures": "VERIFIED"},
+    "a17_full": {"rc": 0, "elapsed_seconds": 33.14, "signed_data_sha256": "44f8d1ea97ef0680f1faf5d5d0cfe497922028e40e61ff446812c37ffec0307d", "whole_package_signature": "VERIFIED", "payload_signatures": "VERIFIED"},
+    "a17_upgrade_delta": {"rc": 0, "elapsed_seconds": 1.33, "signed_data_sha256": "ac82cc8bb776795ab1c0eeec0452d917032f3d0c78ac2f354cfa8ad3098c5e1b", "whole_package_signature": "VERIFIED", "payload_signatures": "VERIFIED"},
+    "historical_log_sha256": {
+      "a16_full": "7e6f5f6d289c6ac7796790b9e4c692396957a1ccc4b095ef01257ecb065623f4",
+      "a16_upgrade_delta": "1c941da34ace2a9ae5727efe55b09bcc92646e5480118f879cdc647eb5640edc",
+      "a17_full": "46571a5a831c313c427b293025f64db03680a6c0769d0d7814b8ad1129f4cfab",
+      "a17_upgrade_delta": "f680025da7cb524de82a32210db63ab0dfdd1a2b98486e994cf4f535cfb3e6ac"
+    }
+  },
+  "reuse_contract": {
+    "shared_verifier_source_for_a16_and_a17": true,
+    "verifier_source_note": "Both historical jobs report extraction of the same hash from the A17 split_build_otatools.zip; this verifier is independent of generation and is not a substitute for an A16/A17 generator.",
+    "per_run_rule": "Extract only into a newly authorized job/verifier path, use only a public certificate copied inside that job or the declared read-only public certificate path, verify the exact archive in that same job, retain redacted stdout/stderr plus rc/timing, then remove any job-private key overlay and verifier copy.",
+    "retention_rule": "Historical job outputs and logs are immutable evidence; future verification must point at its own current outputs and must not overwrite old jobs.",
+    "artifact_immutability_rule": "hash and retain only redacted logs/configuration; do not commit large archives, binaries, OTAtools trees, PAC files, or key material."
+  },
+  "python_inventory": {
+    "status": "No Python 3.11+ found in the targeted candidate set.",
+    "commands": ["command -v python3 python3.11 python3.12 python3.13 conda uv", "ls -l /usr/bin/python3*", "ls -l /usr/local/bin/python3*", "explicit conda/venv/portable candidate path existence checks", "python3 --version", "python3 -c 'import sys; ...'"],
+    "found": {"command": "python3", "path": "/usr/bin/python3", "resolved_path": "/usr/bin/python3.6", "version": "3.6.9", "resolved_sha256_by_symlink_follow": "5e0c61520f859fea220cbe491c687b7a41f380050a5bcfd78b5917bcec921814"},
+    "missing": ["python3.11", "python3.12", "python3.13", "conda", "uv", "/usr/local/bin/python3*", "/opt/conda/bin/python3", "/opt/miniconda3/bin/python3", "/opt/anaconda3/bin/python3", "/work/work1/xiaowei/{conda,miniconda3,.conda,venv,.venv,env,portable_python,python,tools/python3.11}/bin/python3", "A17 out bin python3*"],
+    "future_options_requiring_new_approval": [
+      "Deploy a verified standalone Python 3.11+ distribution into a newly approved isolated directory under /work/work1/xiaowei or a fresh future job; download, network access, new directory creation and deployment must be separately approved and performed by the approved operator.",
+      "Have the environment owner provide a managed 3.11+ interpreter; this worker must not install, download, modify the OS, or write shared caches.",
+      "If a consumer does not actually require 3.11+ syntax/APIs, keep Python 3.6.9 compatibility until an approved interpreter is available; this does not satisfy a strict 3.11+ requirement."
+    ]
+  },
+  "tool_inventory": {
+    "system": {
+      "openssl": {"path": "/usr/bin/openssl", "mode": "755", "size": 723944, "version": "OpenSSL 1.1.1 11 Sep 2018"},
+      "mktemp": {"path": "/bin/mktemp", "mode": "755", "size": 43192, "version": "GNU coreutils 8.28"},
+      "unzip": {"path": "/usr/bin/unzip", "mode": "755", "size": 178312, "version": "UnZip 6.00"},
+      "zip": {"path": "/usr/bin/zip", "mode": "755", "size": 216256, "version": "Zip 3.0"},
+      "java": {"path": "/usr/bin/java", "type": "symlink", "version": "openjdk 1.8.0_362"},
+      "javac": {"path": "/usr/bin/javac", "type": "symlink", "version": "javac 1.8.0_362"},
+      "bash": {"path": "/bin/bash", "version": "GNU bash 4.4.20(1)-release"},
+      "perl": {"path": "/usr/bin/perl", "version": "perl 5.26.1"},
+      "file": {"path": "/usr/bin/file", "version": "file-5.32"},
+      "ldd": {"path": "/usr/bin/ldd", "version": "Ubuntu GLIBC 2.27-3ubuntu1.5"}
+    },
+    "core_otatools_source_templates": "{readonly_a17_otatools_root}/{relative_path}",
+    "core_otatools": {
+      "ota_from_pac_files": {"relative_path": "build/make/tools/releasetools/ota_from_pac_files", "mode": "755", "size": 8730, "file_type": "Bash script", "sha256": "cc775e37c07c57f9f33bb5dced6a43b10ff8ee7e5bdb23d8fbbc440d698f53ca"},
+      "target_files_from_pac": {"relative_path": "build/make/tools/releasetools/target_files_from_pac", "mode": "755", "size": 37778, "file_type": "Python script", "sha256": "d43d09b5e92f83d8e7a367df2144d2b4447b9d0122c2d59a698d0c49ed5901cc"},
+      "ota_from_target_files": {"relative_path": "out/host/linux-x86/bin/ota_from_target_files", "mode": "755", "size": 25155452, "file_type": "ELF 64-bit x86-64 stripped", "sha256": "142ec52db431f9f13f1eabd4277acf6c5d0156553ea92b5e1d67b6edfa888ab8"},
+      "add_img_to_target_files": {"relative_path": "out/host/linux-x86/bin/add_img_to_target_files", "mode": "755", "size": 25197009, "file_type": "ELF 64-bit x86-64 stripped", "sha256": "7c08bb01289c3bfc385d816ea669db3f3ae9f17ed2d0b9b63be7989d6587dbc7"},
+      "avbtool": {"relative_path": "out/host/linux-x86/bin/avbtool", "mode": "755", "size": 22921531, "file_type": "ELF 64-bit x86-64 stripped", "sha256": "e32e02591c36e4c2871578c3f57f377766b1366f84e6197b4cfb7f34c63fa6d5"},
+      "delta_generator": {"relative_path": "out/host/linux-x86/bin/delta_generator", "mode": "755", "size": 14403456, "file_type": "ELF 64-bit x86-64 with debug_info", "sha256": "57795eada654ef666792842b123f4223a5c47a69ca969457ff56542c8df83708"},
+      "signapk.jar": {"relative_path": "out/host/linux-x86/framework/signapk.jar", "mode": "755", "size": 3406406, "file_type": "Java JAR", "sha256": "8a7b18420178ca25fa50ddda72a7866999ca1d26f8b3191667f33f1bf8ad1913"}
+    },
+    "job_copy_validation": "In the current authorized job, tool copy hashes matched the read-only source for ota_from_pac_files, target_files_from_pac, ota_from_target_files, add_img_to_target_files and avbtool; copied delta_generator also matched. The job copy is temporary and not reusable shared state."
+  },
+  "approved_changes_required": [
+    "Any download of a standalone Python 3.11+ distribution.",
+    "Creating a new persistent/interpreter directory outside the current already-authorized job.",
+    "Installing software or changing the 226 system/shared caches."
+  ],
+  "unverified_or_out_of_scope": [
+    "No install, download, network probe, system modification or shared-cache write occurred.",
+    "No proof of absence over the entire 226 filesystem; only the targeted candidate set was checked.",
+    "No device flash/install or device signature-trust acceptance is part of this verification contract.",
+    "The verifier checks the OTA archive and payload signatures; it is not an AVB device trust-chain validator."
+  ],
+  "remote_evidence_logs": {
+    "current_job_inventory": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/preflight/m3_readonly_inventory.txt",
+    "current_job_verifier_help": "/work/work1/xiaowei/ota_jobs/a17-downgrade-20261225-200326/preflight/m3_verifier_help.log"
+  },
+  "local_evidence_markdown": "docs/evidence/2026-12-25-m3-signature-verifier-and-python-inventory.md"
+}
