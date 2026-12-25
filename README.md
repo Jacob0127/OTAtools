@@ -30,7 +30,14 @@ OTAtool 是一个面向 Windows/WSL2 与 Linux 的 Python 3.11+ 标准库命令�
       gates.py          ExecutionGate 与 downgrade_wipe 显式确认记录
       artifacts.py      暂存 ZIP validator、假产物校验、原子发布
       engine.py         JobEngine：门禁、preflight、准备、运行、校验、清理
+      external.py       无 shell 外部命令与 OpenSSL 公开证书配对/指纹
+      real_toolchain.py 预构建工具树 scan/CAS import/只读 job 私有化复制
+      real_keys.py      job-private RealKeyInjector，仅两文件、0700/0600
+      real_ota.py       AB OTA 结构校验与配置式独立签名 verifier
+      real_runner.py    Linux RealRunnerAdapter、mktemp 包装器、heartbeat/清理
+      heartbeat.py      worker heartbeat 与 PID 身份校验后的孤儿进程组强杀
       interfaces.py     M2 Toolchain/KeyInjector/Runner/JobEngine/ArtifactValidator 协议
+    docs/m3-real-runtime-acceptance.md 待 226 授权执行的验收清单
     schemas/profile.schema.v1.json
     schemas/profile.schema.v2.json
     examples/profile.placeholder.json
@@ -326,6 +333,18 @@ M2 集成测试 test_integration_real_profile_m2.py 用真实 v2 profile、证�
 5. jobs=null/unverified，min_free_bytes=null/unverified（不再用默认值冒充已核实阈值）；preflight 只报告可用磁盘并以 warning 标明未核实。
 6. residual blockers：project build_variant=userdebug 与选中 PAC build type=user 的差异、尚未真机安装、证据作业输出不可变、A16 是预构建目录而非 zip、以及 M0 未执行降级操作；均需后续授权和证据解除。
 
+## M3 真实 runtime 适配器（尚未接真实 226）
+
+M3 增加可在未来 226 Linux runtime 注入的真实适配器，但本分支没有访问 226，也没有真实工具/key/PAC 大文件；本地只验证合成小型数据与假执行器。
+
+- RealToolchainImporter：面向 prebuilt_directory，按 include/exclude policy 扫描稳定排序文件清单与关键 executable/脚本 SHA-256；排除 T817/release_T817、PAC 与 key-like 文件；拒绝 symlink/特殊文件、缺失必需项、哈希不符与 POSIX execute bit 缺失；按文件数/单文件/总字节/剩余磁盘预算 fail-closed；CAS import 只写 blob/快照，materialize 生成 0444/0555 多可执行只读 job 副本，复制/导入失败不留有效 snapshot 或部分 job copy。
+- RealKeyInjector：只把受控 key_prefix 的 .pk8 与 .x509.pem 复制到 job/private/overlay（0700/0600、O_EXCL）；源非 symlink；拒绝与源 key_dir 重叠；以固定无 shell OpenSSL argv 只比较派生公钥 DER 与公开证书公钥 DER，计算公开证书 DER SHA-256 并与 profile evidence 匹配。Python 不保留/打印私钥内容；pair/fingerprint/复制失败立即清理 overlay，job 结束或异常时仍 finally cleanup；manifest 只记证书指纹。
+- RealOtaValidator：独立建模结构校验（ZIP 安全/CRC、六个 AB 成员、metadata 的 AB/device/SDK/build、payload_properties 的 size/hash、payload/metadata/care_map 非空、embedded otacert 指纹）与签名验证。结构结果保留为 structure_valid；未提供 verifier 配置时签名状态为 blocked/SIGNATURE_VERIFIER_COMMAND_UNVERIFIED，不把结构 PASS 当签包 PASS。ConfiguredExternalSignatureVerifier 只接受显式 binary SHA-256 与含 {archive}/{public_certificate} 的 argv 模板，要求两个 VERIFIED markers 并保留 archive/证书/二进制/输出哈希与返回码，不保存密钥内容。
+- RealRunnerAdapter：在 Linux 仅接受 full/upgrade_delta 固定 argv；校验 job-private toolchain cwd、只读工具/可执行文件、overlay key 前缀、授权根输入与 staging 输出；拒绝 -d/-o/-w/-r/-s/-x。创建 job/bin、home、tmp、cache 0700 与 mktemp 包装器 0700，仅重写证据中的 /tmp/ota-from-pac-XXXXXX 模板；设置受控 HOME/TMPDIR/TEMP/TMP/XDG_CACHE_HOME/OTATOOL_JOB_TMP/PATH/PYTHONDONTWRITEBYTECODE；记录 heartbeat 并在 finally 清理 owned entries。
+- Heartbeat 与强杀恢复：HeartbeatWriter 周期原子写 worker/child 身份；JobStore stale 检测读取 heartbeat；clean 仅在 Linux /proc 的 starttime 与记录一致且 pgrp==child_pid 时 killpg SIGKILL，防 PID 复用，再清理 transient。M3 JobEngine 对 prebuilt_directory 将运行时 cwd 映射为 job-private materialized toolchain 根，plan.json 仍保留 profile 的 source tools_dir。
+
+当前真实运行 blocker（详见 docs/m3-real-runtime-acceptance.md）：226 的 M0 系统 Python 为 3.6.9，尚需授权提供 Python 3.11+；独立 check_ota_package_signature 的确切 argv 模板未在证据中固化，配置前 RealOtaValidator 对签名阶段 fail-closed；RealRunnerAdapter 真实执行依赖 Linux /usr/bin/mktemp，RealKeyInjector/RealOtaValidator 依赖 Linux /usr/bin/openssl。新运行必须由负责人指定不复用证据 job 的新授权 output_dir；downgrade 与刷机仍 blocked/unverified。
+
 ## 测试
 
 在仓库根目录执行：
@@ -336,4 +355,4 @@ M2 集成测试 test_integration_real_profile_m2.py 用真实 v2 profile、证�
 
     pytest -q
 
-测试会在系统临时目录创建假 profile、假 PAC 输入、假工具、假归档、假工具链 CAS、假产物 ZIP 与假 sentinel 密钥文件。M1 覆盖 v1/v2 schema 错误、路径穿越/越界、未 verified 拒绝、缺工具/输入/归档、哈希不匹配、磁盘不足、权限拒绝、固定 argv、稳定退出码、JSON CLI 与无副作用保证。M2 额外覆盖完整状态机、原子写失败回滚、stale 检测与 clean、成功/非零/超时/取消/KeyboardInterrupt、流式日志、env/cwd 白名单、CAS 篡改检测与只读物化、overlay 最小权限与 finally 清理、flaky 注入/runner 失败、共享 cache 无 key、显式二次确认记录、ZIP 安全校验、原子发布不覆盖旧产物及 manifest 字段完整性。test_real_a16_profile.py 校验 A16 证据映射、null 字段显式声明、证据输出不可复用、fresh output_dir、公开证书指纹脱敏、A17 仍 unverified、v1 未放宽、Windows POSIX 语义与事实探针下的 full/upgrade 计划。test_integration_real_profile_m2.py 再验证真实 v2 profile 的 JobEngine fake-run：v2 plan 字段、合成 CAS、假 runner/publisher、假 overlay 清理、blocked downgrade、缺 fresh out_dir 拒绝及 v1 兼容；它不访问 226，不写成真实 /work 输出，也不声称真实验签包验证。
+测试会在系统临时目录创建假 profile、假 PAC 输入、假工具、假归档、假工具链 CAS、假产物 ZIP 与假 sentinel 密钥文件。M1 覆盖 v1/v2 schema 错误、路径穿越/越界、未 verified 拒绝、缺工具/输入/归档、哈希不匹配、磁盘不足、权限拒绝、固定 argv、稳定退出码、JSON CLI 与无副作用保证。M2 额外覆盖完整状态机、原子写失败回滚、stale 检测与 clean、成功/非零/超时/取消/KeyboardInterrupt、流式日志、env/cwd 白名单、CAS 篡改检测与只读物化、overlay 最小权限与 finally 清理、flaky 注入/runner 失败、共享 cache 无 key、显式二次确认记录、ZIP 安全校验、原子发布不覆盖旧产物及 manifest 字段完整性。test_real_a16_profile.py 校验 A16 证据映射、null 字段显式声明、证据输出不可复用、fresh output_dir、公开证书指纹脱敏、v1 未放宽、Windows POSIX 语义与事实探针下的 full/upgrade 计划。test_integration_real_profile_m2.py 再验证真实 v2 profile 的 JobEngine fake-run：v2 plan 字段、合成 CAS、假 runner/publisher、假 overlay 清理、blocked downgrade、缺 fresh out_dir 拒绝及 v1 兼容；它不访问 226，不写成真实 /work 输出，也不声称真实验签包验证。M3 增加 test_real_toolchain.py、test_real_keys.py、test_real_ota_validator.py、test_real_runner_adapter.py、test_heartbeat_recovery.py 与 test_real_adapter_integration.py，覆盖真实适配器接口、预算/失败清理、最小权限、无输出泄漏、heartbeat 强杀与 JobEngine 合成集成；Windows 权限/symlink 平台差异保持 skip 或 fake OpenSSL，Linux 实机行为仍需按验收清单验证。

@@ -1,4 +1,4 @@
-"""OTAtool M1/M2: strict profiles, controlled jobs, manifests and dry-run planning."""
+"""OTAtool M1/M2/M3: strict profiles, controlled jobs and prepared real adapters."""
 
 from .artifacts import (
     FakeArtifactValidator,
@@ -19,6 +19,10 @@ from .models import (
     ProjectProfile,
 )
 from .profile import ensure_verified_for_execution, load_profile, validate_profile_data
+from .real_keys import RealKeyInjector
+from .real_ota import ConfiguredExternalSignatureVerifier, RealOtaValidator
+from .real_runner import RealRunnerAdapter
+from .real_toolchain import PrebuiltImportPolicy, RealToolchainImporter
 from .runner import ProcessSpec, RunStatus, SubprocessRunner
 from .toolchain import ContentAddressedToolchainStore, ToolchainSnapshot
 
@@ -40,14 +44,20 @@ __all__ = [
     "PackageRequest",
     "ProcessSpec",
     "ProjectProfile",
+    "PrebuiltImportPolicy",
+    "RealKeyInjector",
+    "RealOtaValidator",
+    "RealRunnerAdapter",
+    "RealToolchainImporter",
     "RunStatus",
     "StagedArtifactPublisher",
     "StagedArtifactValidator",
     "SubprocessRunner",
     "ToolchainSnapshot",
+    "ConfiguredExternalSignatureVerifier",
     "ensure_verified_for_execution",
     "load_profile",
     "validate_profile_data",
 ]
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

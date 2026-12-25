@@ -243,6 +243,7 @@ class CleanResult:
     paths_removed: tuple[str, ...]
     stale_reason: str | None
     revision: int | None
+    process_group_cleanup: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -253,4 +254,5 @@ class CleanResult:
             "paths_removed": list(self.paths_removed),
             "stale_reason": self.stale_reason,
             "revision": self.revision,
+            "process_group_cleanup": self.process_group_cleanup,
         }

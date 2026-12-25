@@ -8,7 +8,8 @@ import os
 import stat as stat_module
 import tempfile
 import zipfile
-from dataclasses import dataclass
+import copy
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -28,6 +29,9 @@ class ArtifactValidationReport:
     checks: tuple[CheckResult, ...]
     signature_verified: bool = False
     real_ota_validated: bool = False
+    structure_valid: bool | None = None
+    signature_verification_status: str = "not_performed"
+    evidence: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -37,6 +41,9 @@ class ArtifactValidationReport:
             "checks": [check.to_dict() for check in self.checks],
             "signature_verified": self.signature_verified,
             "real_ota_validated": self.real_ota_validated,
+            "structure_valid": self.structure_valid,
+            "signature_verification_status": self.signature_verification_status,
+            "evidence": copy.deepcopy(self.evidence),
         }
 
 

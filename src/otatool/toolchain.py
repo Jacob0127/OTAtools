@@ -10,7 +10,7 @@ import stat as stat_module
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from .errors import ToolchainIntegrityError
 from .job_store import force_rmtree
@@ -267,6 +267,7 @@ class ContentAddressedToolchainStore:
         toolchain_version: int,
         executable_path: str,
         files: Mapping[str, str | os.PathLike[str]],
+        executable_paths: Sequence[str] | None = None,
     ) -> ToolchainSnapshot:
         if not isinstance(toolchain_id, str) or ID_RE.fullmatch(toolchain_id) is None:
             raise ValueError("invalid toolchain_id")
@@ -275,6 +276,9 @@ class ContentAddressedToolchainStore:
         if not isinstance(files, Mapping) or not files:
             raise ValueError("files must be a non-empty mapping of logical paths to source paths")
         normalized_executable = _validate_logical_path(executable_path)
+        normalized_executables = {normalized_executable}
+        if executable_paths is not None:
+            normalized_executables.update(_validate_logical_path(path) for path in executable_paths)
         artifacts: list[ToolchainArtifact] = []
         seen_paths: set[str] = set()
         for raw_path in sorted(files):
@@ -288,11 +292,16 @@ class ContentAddressedToolchainStore:
                     logical_path=logical_path,
                     sha256=digest,
                     size_bytes=size,
-                    executable=logical_path == normalized_executable,
+                    executable=logical_path in normalized_executables,
                 )
             )
         if normalized_executable not in seen_paths:
             raise ValueError("executable_path must name one of the imported files")
+        missing_executables = normalized_executables - seen_paths
+        if missing_executables:
+            raise ValueError(
+                "executable_paths must all name imported files: " + ", ".join(sorted(missing_executables))
+            )
         artifact_tuple = tuple(sorted(artifacts, key=lambda item: item.logical_path))
         payload = _snapshot_payload(
             toolchain_id,
@@ -401,9 +410,9 @@ class ContentAddressedToolchainStore:
             raise ToolchainIntegrityError("toolchain executable is absent from snapshot artifacts")
         for item in snapshot.artifacts:
             _validate_logical_path(item.logical_path)
-            if item.executable != (item.logical_path == snapshot.executable_path):
+            if item.logical_path == snapshot.executable_path and not item.executable:
                 raise ToolchainIntegrityError(
-                    f"toolchain executable marker is inconsistent: {item.logical_path}"
+                    f"primary toolchain executable is not marked executable: {item.logical_path}"
                 )
             if SHA256_RE.fullmatch(item.sha256) is None or item.size_bytes < 0:
                 raise ToolchainIntegrityError(f"toolchain artifact metadata is invalid: {item.logical_path}")

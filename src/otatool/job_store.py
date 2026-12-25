@@ -42,7 +42,18 @@ if TYPE_CHECKING:
 
 JOB_SCHEMA_VERSION = 1
 JOB_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
-TRANSIENT_ENTRIES = ("toolchain", "private", "work", "staging", "cancel.requested")
+TRANSIENT_ENTRIES = (
+    "toolchain",
+    "private",
+    "work",
+    "staging",
+    "bin",
+    "home",
+    "tmp",
+    "cache",
+    "cancel.requested",
+    "heartbeat.json",
+)
 
 
 def _fsync_directory(path: Path) -> None:
@@ -447,6 +458,20 @@ class JobStore:
             return StaleInfo(False, None)
         current_time = ensure_utc(now or self.now())
         heartbeat_text = manifest.owner.get("heartbeat_at")
+        owner_hostname = manifest.owner.get("hostname")
+        owner_pid = manifest.owner.get("pid", -1)
+        heartbeat_path = self._job_dir(manifest.job_id) / "heartbeat.json"
+        from .heartbeat import read_heartbeat
+        try:
+            heartbeat_record = read_heartbeat(heartbeat_path)
+        except ValueError:
+            return StaleInfo(True, "heartbeat_file_invalid")
+        if heartbeat_record is not None:
+            if heartbeat_record.get("job_id") != manifest.job_id:
+                return StaleInfo(True, "heartbeat_job_mismatch")
+            heartbeat_text = heartbeat_record.get("updated_at")
+            owner_hostname = heartbeat_record.get("hostname")
+            owner_pid = heartbeat_record.get("worker_pid", -1)
         if not isinstance(heartbeat_text, str):
             return StaleInfo(True, "heartbeat_missing")
         try:
@@ -456,10 +481,10 @@ class JobStore:
         age = (current_time - heartbeat).total_seconds()
         if age > stale_after_seconds:
             return StaleInfo(True, "heartbeat_expired")
-        if manifest.owner.get("hostname") != self.hostname:
+        if owner_hostname != self.hostname:
             return StaleInfo(False, None)
         try:
-            pid = int(manifest.owner.get("pid", -1))
+            pid = int(owner_pid)
         except (TypeError, ValueError):
             return StaleInfo(True, "owner_pid_invalid")
         if not _is_pid_alive(pid):
@@ -576,7 +601,18 @@ class JobStore:
             )
             if not manifest.state.terminal and not stale.stale:
                 raise JobStateError(f"job {job_id} is active; refusing to clean its workspace")
+            process_group_cleanup: str | None = None
             if not manifest.state.terminal:
+                from .heartbeat import read_heartbeat, terminate_orphan_process_group
+                try:
+                    heartbeat_record = read_heartbeat(job_dir / "heartbeat.json")
+                except ValueError:
+                    heartbeat_record = None
+                if heartbeat_record is not None:
+                    process_group_cleanup = terminate_orphan_process_group(
+                        heartbeat_record,
+                        job_id=job_id,
+                    )
                 manifest = self.transition(
                     job_id,
                     JobState.CANCELLED,
@@ -609,4 +645,5 @@ class JobStore:
                 paths_removed=manifest.cleanup.paths_removed,
                 stale_reason=stale.reason,
                 revision=manifest.revision,
+                process_group_cleanup=process_group_cleanup,
             )
