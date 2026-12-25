@@ -10,7 +10,12 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .artifacts import StagedArtifactPublisher, StagedArtifactValidator
-from .errors import ArtifactValidationError, OtaToolError, PolicyViolationError
+from .errors import (
+    ArtifactValidationError,
+    OtaToolError,
+    OutDirUnverifiedError,
+    PolicyViolationError,
+)
 from .gates import ExecutionConfirmation, ExecutionGate
 from .job_models import (
     CleanupRecord,
@@ -23,6 +28,7 @@ from .job_store import JobStore, cleanup_transient_entries
 from .models import JobPlan, Operation, PackageRequest
 from .planner import build_job_plan
 from .preflight import Probe, run_preflight
+from .profile import resolve_profile_for_output
 from .runner import ExecutionResult, ProcessSpec, RunStatus
 from .toolchain import ContentAddressedToolchainStore, ToolchainSnapshot
 
@@ -141,6 +147,20 @@ class JobEngine:
             ):
                 raise PolicyViolationError("timeout_seconds must be a positive finite number or None")
 
+        ExecutionGate.require_verified(profile)
+        ExecutionGate.require_operation_allowed(profile, request.operation)
+        try:
+            effective_profile = resolve_profile_for_output(profile, request.output_dir)
+        except ValueError as exc:
+            raise OutDirUnverifiedError(
+                str(exc),
+                details={
+                    "requested_output_dir": request.output_dir,
+                    "profile_out_dir": profile.out_dir,
+                    "authorized_root": profile.runtime.get("authorized_root"),
+                },
+            ) from exc
+
         record = ExecutionGate.confirmation_record(
             profile,
             request.operation,
@@ -149,10 +169,10 @@ class JobEngine:
         )
         manifest = self.store.create_job(
             request,
-            profile,
+            effective_profile,
             snapshot,
             record,
-            output_path=profile.toolchain.outputs.get(request.operation, ""),
+            output_path=effective_profile.toolchain.outputs.get(request.operation, ""),
             timeout_seconds=timeout_seconds,
             job_id=job_id,
         )

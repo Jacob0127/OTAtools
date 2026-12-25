@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from .errors import ConfirmationRequiredError, PolicyViolationError
+from .errors import ConfirmationRequiredError, OperationBlockedError, PolicyViolationError
 from .job_models import format_timestamp, utc_now
 from .models import DOWNGRADE_WIPE_CONFIRMATION_TOKEN, JobPlan, Operation, ProjectProfile
 from .profile import ensure_verified_for_execution
@@ -26,6 +26,13 @@ class ExecutionGate:
     @staticmethod
     def require_verified(profile: ProjectProfile) -> None:
         ensure_verified_for_execution(profile)
+
+    @staticmethod
+    def require_operation_allowed(profile: ProjectProfile, operation: Operation | str) -> None:
+        normalized = operation if isinstance(operation, Operation) else Operation(operation)
+        blockers = profile.blocked_operations.get(normalized, ())
+        if blockers:
+            raise OperationBlockedError(normalized.value, blockers)
 
     @staticmethod
     def validate_plan(plan: JobPlan) -> None:

@@ -1,15 +1,16 @@
 {
   "schema_version": 2,
-  "profile_id": "sprd-a16-kubi-t817-real",
+  "profile_id": "a16-kubi-t817",
   "platform": "sprd",
   "android_major": 16,
   "soc": "sharkl5pro",
   "source_project": "/work/work1/xiaowei/1_sprd16",
-  "sys_dir": "/work/work1/xiaowei/1_sprd16/SYS",
-  "out_dir": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out",
+  "sys_dir": null,
+  "out_dir": null,
   "lunch": "ums512_1h10_Natv_k515-userdebug-gms",
   "key_dir": "/work/work1/xiaowei/1_sprd16/SYS/vendor/sprd/release/apk_key",
   "jobs": null,
+  "min_free_bytes": null,
   "supported_operations": [
     "full",
     "upgrade_delta"
@@ -18,45 +19,60 @@
   "signing_certificate_fingerprint": "c8be8fc1c5e1503fcd28306d21f7f1ff6e4ae4f27b35af2d098fb0cbe870d025",
   "blocked_operations": {
     "downgrade_wipe": [
-      "M0 did not run clear-data downgrade (-d/-w); downgrade_wipe argv and behavior remain unverified."
+      "M0 did not execute clear-data downgrade (-d/-w); downgrade_wipe argv and behavior remain unverified."
     ],
     "downgrade_keep": [
-      "M0 did not successfully run keep-data downgrade (-o); the -o attempt on full failed and no keep-data downgrade output was produced."
+      "M0 did not execute keep-data downgrade (-o); downgrade_keep argv and behavior remain unverified."
     ]
   },
   "project_facts": {
     "name": "ums512_1h10_Natv",
     "target_project": "j53_d3ef_t610_800_1340_kubi_T817",
     "build_variant": "userdebug",
-    "package_build_type": "user"
+    "package_build_type": "user",
+    "build_number": "20261201",
+    "git_branch": "j53_d3ef_t610_800_1340_kubi_T817",
+    "git_commit": "64e2762bdf38d5ab51984b04421b7b75109dd15f",
+    "android_release": "16",
+    "sdk": "36",
+    "logical_project": "1_sprd16",
+    "chip": "ums512"
   },
   "runtime": {
     "host": "androidserver",
     "platform": "linux",
     "authorized_root": "/work/work1/xiaowei",
+    "arch": "x86_64",
     "os": "Ubuntu 18.04.6 LTS (Bionic Beaver)",
-    "kernel": "Linux 5.4.0-150-generic x86_64 GNU/Linux",
-    "arch": "x86_64"
+    "kernel": "Linux 5.4.0-150-generic x86_64 GNU/Linux"
   },
   "evidence": {
     "branch": "work/ota-m0-real-chain",
-    "commit": "3618dd35b17f151ab6c1b127298d1c9a82353364",
-    "document": "docs/evidence/2026-12-25-m0-real-environment.md",
+    "commit": "8dac10384511c17c79593f3a4eda33fcc9ce9c1c",
+    "document": "docs/profiles/a16_kubi_verified.json",
+    "supporting_documents": [
+      "docs/profiles/a16_kubi_verified.md",
+      "docs/evidence/2026-12-25-m0-real-environment.md",
+      "docs/evidence/2026-12-25-m0-retention-and-a17-availability.md"
+    ],
+    "handoff_json_sha256": "b6b37762d68407b3a14df079311ef77e50cd7ddb60da041622169dd0565ad5b0",
     "recorded_date": "2026-12-25",
+    "evidence_job_root": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi",
+    "evidence_output_dir": "/work/work1/xiaowei/ota_jobs/m0-20261225-1820-a16kubi/out",
     "operation_status": {
       "full": {
         "status": "verified",
         "evidence": [
-          "work/ota-m0-real-chain@3618dd35b17f151ab6c1b127298d1c9a82353364 12.5 full attempt 3: rc=0, 301.90s, fixed argv uses -p sharkl5pro -k releasekey -t V04 <output>",
-          "same evidence 12.6-12.7: 3,297,044,736-byte AB full ZIP, ZIP CRC PASS, whole-package and payload signatures VERIFIED, cleanup PASS"
+          "work/ota-m0-real-chain@8dac10384511c17c79593f3a4eda33fcc9ce9c1c: real full OTA rc=0 in 301.90s with fixed argv -p sharkl5pro -k releasekey -t V04 <output>",
+          "same handoff: 3,297,044,736-byte AB full ZIP, ZIP integrity and metadata PASS, whole-package and payload signatures VERIFIED"
         ],
         "blockers": []
       },
       "upgrade_delta": {
         "status": "verified",
         "evidence": [
-          "work/ota-m0-real-chain@3618dd35b17f151ab6c1b127298d1c9a82353364 12.5 V03->V04 delta: rc=0, 235.72s, fixed argv uses -p sharkl5pro -k releasekey -b V03 -t V04 <output>",
-          "same evidence 12.6-12.7: 94,481,344-byte AB delta ZIP, ZIP CRC PASS, whole-package and payload signatures VERIFIED, cleanup PASS"
+          "work/ota-m0-real-chain@8dac10384511c17c79593f3a4eda33fcc9ce9c1c: real V03->V04 upgrade_delta rc=0 in 235.72s with fixed argv -p sharkl5pro -k releasekey -b V03 -t V04 <output>",
+          "same handoff: 94,481,344-byte AB delta ZIP, ZIP integrity and metadata PASS, whole-package and payload signatures VERIFIED"
         ],
         "blockers": []
       },
@@ -64,33 +80,54 @@
         "status": "blocked",
         "evidence": [],
         "blockers": [
-          "M0 did not run clear-data downgrade (-d/-w); downgrade_wipe argv and behavior remain unverified."
+          "M0 did not execute clear-data downgrade (-d/-w); downgrade_wipe argv and behavior remain unverified."
         ]
       },
       "downgrade_keep": {
         "status": "blocked",
         "evidence": [],
         "blockers": [
-          "M0 did not successfully run keep-data downgrade (-o); the -o attempt on full failed and no keep-data downgrade output was produced."
+          "M0 did not execute keep-data downgrade (-o); downgrade_keep argv and behavior remain unverified."
         ]
       }
     },
     "unverified_fields": [
       {
+        "field": "sys_dir",
+        "status": "unverified",
+        "reason": "The handoff does not verify an M1 sys_dir; the real A16 run used prebuilt tools and PAC inputs without a source build."
+      },
+      {
+        "field": "out_dir",
+        "status": "unverified",
+        "reason": "The retained M0 output directory is immutable evidence and must not be reused as a writable out_dir; a fresh authorized output_dir is required at plan or run time."
+      },
+      {
         "field": "jobs",
         "status": "unverified",
-        "reason": "Successful M0 ota_from_pac_files invocations did not expose or consume an independent jobs value; profile sets jobs=null instead of guessing."
+        "reason": "The successful ota_from_pac_files commands did not expose or consume an independent numeric jobs setting."
+      },
+      {
+        "field": "min_free_bytes",
+        "status": "unverified",
+        "reason": "No M1 minimum-free-space threshold was verified; plan reports available space without claiming a verified threshold."
       },
       {
         "field": "lunch",
         "status": "observed_only",
-        "reason": "Value comes from existing A16 split_build logs/configuration; M0 did not run source envsetup/lunch."
+        "reason": "Value comes from existing A16 configuration/split-build logs; source envsetup and lunch were not executed."
+      },
+      {
+        "field": "source_project",
+        "status": "observed_only",
+        "reason": "Project root and logical source name were observed, but the AOSP-style M1 source-project semantic is not used by the verified prebuilt workflow."
       }
     ],
     "residual_blockers": [
-      "PAC_BUILD_VARIANT_DIFF: project build_variant=userdebug, while selected T817 V03/V04 PAC build type=user; device and release key match, but variant must be confirmed before device acceptance.",
-      "DEVICE_INSTALL_UNVERIFIED: no T817 device flash/install was performed in M0; package generation and signature verification are evidenced only.",
-      "PREBUILT_DIRECTORY_ONLY: M0 confirmed no named otatools.zip for A16; the existing prebuilt directory is modeled with source_kind=prebuilt_directory."
+      "PAC_BUILD_VARIANT_DIFF: project build_variant=userdebug, while selected T817 V03/V04 PAC build type=user; device and release key match, but build-type acceptance must be confirmed on device.",
+      "DEVICE_INSTALL_UNVERIFIED: no T817 device flash or installation was performed; package generation, signing and independent verification are evidenced only.",
+      "EVIDENCE_OUTPUT_IMMUTABLE: the retained M0 evidence job and its two OTA ZIPs are evidence-only and must not be overwritten or reused as out_dir.",
+      "PREBUILT_DIRECTORY_ONLY: no verified A16 tools archive exists; the expanded prebuilt OTAtools directory is modeled by source_kind=prebuilt_directory."
     ]
   },
   "toolchain": {
@@ -98,7 +135,7 @@
     "source_kind": "prebuilt_directory",
     "tools_dir": "/work/work1/xiaowei/OTAtools/A16_otatools_kubi",
     "executable": {
-      "path": "{tools_dir}/releasetools/ota_from_pac_files",
+      "path": "{tools_dir}/build/make/tools/releasetools/ota_from_pac_files",
       "sha256": "93186d06feef919217263f3b2a6240ad3585899953cf5d23e8f00d385323789e"
     },
     "cwd": "{tools_dir}",

@@ -21,7 +21,7 @@ from .models import (
     PackageRequest,
     PreflightReport,
 )
-from .profile import is_within, path_flavor
+from .profile import is_within, path_flavor, resolve_profile_for_output
 
 
 class Probe(Protocol):
@@ -100,7 +100,12 @@ def run_preflight(
     """Run every required preflight check without creating or modifying files."""
 
     active_probe: Probe = probe or SystemProbe()
-    profile = request.profile
+    out_dir_error: str | None = None
+    try:
+        profile = resolve_profile_for_output(request.profile, request.output_dir)
+    except ValueError as exc:
+        out_dir_error = str(exc)
+        profile = request.profile
     toolchain = profile.toolchain
     checks: list[CheckResult] = []
     fingerprints: dict[str, InputFingerprint] = {}
@@ -192,6 +197,20 @@ def run_preflight(
         },
     )
 
+    if out_dir_error is not None:
+        add(
+            "out_dir.authorized",
+            False,
+            "OUT_DIR_UNVERIFIED",
+            out_dir_error,
+            details={
+                "profile_out_dir": request.profile.out_dir,
+                "requested_output_dir": request.output_dir,
+                "authorized_root": request.profile.runtime.get("authorized_root"),
+            },
+        )
+        return PreflightReport(checks=tuple(checks))
+
     def check_directory(check_id: str, path: str, label: str) -> None:
         try:
             info = active_probe.stat(path)
@@ -207,7 +226,18 @@ def run_preflight(
         add(check_id, True, "DIRECTORY_OK", f"{label} exists and is accessible", details={"path": path})
 
     check_directory("source_project.directory", profile.source_project, "source_project")
-    check_directory("sys_dir.directory", profile.sys_dir, "sys_dir")
+    if profile.sys_dir is not None:
+        check_directory("sys_dir.directory", profile.sys_dir, "sys_dir")
+    else:
+        add(
+            "sys_dir.directory",
+            False,
+            "FIELD_UNVERIFIED",
+            "sys_dir is explicitly unverified for this v2 profile and is not used by the prebuilt verified workflow",
+            details={"field": "sys_dir"},
+            required=False,
+            warning=True,
+        )
     check_directory("tools_dir.directory", toolchain.tools_dir, "toolchain.tools_dir")
 
     archive_path = profile.tools_archive
@@ -445,7 +475,24 @@ def run_preflight(
             add("disk.free", False, "DISK_USAGE_UNAVAILABLE", f"cannot determine free disk space: {exc}", details={"path": disk_anchor})
         else:
             disk_free_bytes = int(usage.free)
-            if disk_free_bytes >= profile.min_free_bytes:
+            if profile.min_free_bytes is None:
+                add(
+                    "disk.free",
+                    True,
+                    "DISK_USAGE_OBSERVED",
+                    "free disk space was measured; no minimum threshold is claimed as verified",
+                    details={"path": disk_anchor, "available_bytes": disk_free_bytes, "minimum_bytes": None},
+                )
+                add(
+                    "disk.minimum",
+                    False,
+                    "MIN_FREE_UNVERIFIED",
+                    "min_free_bytes is explicitly unverified for this v2 profile",
+                    details={"field": "min_free_bytes"},
+                    required=False,
+                    warning=True,
+                )
+            elif disk_free_bytes >= profile.min_free_bytes:
                 add(
                     "disk.free",
                     True,

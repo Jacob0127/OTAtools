@@ -98,8 +98,8 @@ class ProjectProfile:
     android_major: int
     soc: str
     source_project: str
-    sys_dir: str
-    out_dir: str
+    sys_dir: str | None
+    out_dir: str | None
     lunch: str
     tools_archive: str | None
     tools_sha256: str | None
@@ -107,7 +107,7 @@ class ProjectProfile:
     jobs: int | None
     supported_operations: tuple[Operation, ...]
     verified: bool
-    min_free_bytes: int
+    min_free_bytes: int | None
     toolchain: ToolchainProfile
     blocked_operations: dict[Operation, tuple[str, ...]] = field(default_factory=dict)
     signing_certificate_fingerprint: str | None = None
@@ -154,6 +154,7 @@ class PackageRequest:
     profile: ProjectProfile
     operation: Operation
     inputs: dict[str, str]
+    output_dir: str | None = None
 
 
 @dataclass(frozen=True)
@@ -203,8 +204,11 @@ class PreflightReport:
 @dataclass(frozen=True)
 class JobPlan:
     plan_version: int
+    profile_schema_version: int
     profile_id: str
     operation: Operation
+    toolchain_version: int
+    toolchain_source_kind: str | None
     argv: tuple[str, ...]
     cwd: str
     inputs: tuple[InputFingerprint, ...]
@@ -221,8 +225,11 @@ class JobPlan:
     def to_dict(self) -> dict[str, Any]:
         return {
             "plan_version": self.plan_version,
+            "profile_schema_version": self.profile_schema_version,
             "profile_id": self.profile_id,
             "operation": self.operation.value,
+            "toolchain_version": self.toolchain_version,
+            "toolchain_source_kind": self.toolchain_source_kind,
             "argv": list(self.argv),
             "cwd": self.cwd,
             "shell": False,

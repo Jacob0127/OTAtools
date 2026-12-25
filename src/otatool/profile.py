@@ -7,6 +7,7 @@ import ntpath
 import os
 import posixpath
 import re
+from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
@@ -84,8 +85,27 @@ EXECUTABLE_REQUIRED = {"path"}
 EXECUTABLE_OPTIONAL = {"sha256"}
 RUNTIME_REQUIRED = {"host", "platform", "authorized_root", "os", "kernel", "arch"}
 EVIDENCE_REQUIRED = {"branch", "commit", "document", "recorded_date", "operation_status"}
-EVIDENCE_OPTIONAL = {"unverified_fields", "residual_blockers"}
-PROJECT_FACTS_ALLOWED = {"name", "target_project", "build_variant", "package_build_type"}
+EVIDENCE_OPTIONAL = {
+    "unverified_fields",
+    "residual_blockers",
+    "evidence_job_root",
+    "evidence_output_dir",
+    "supporting_documents",
+    "handoff_json_sha256",
+}
+PROJECT_FACTS_ALLOWED = {
+    "name",
+    "target_project",
+    "build_variant",
+    "package_build_type",
+    "build_number",
+    "git_branch",
+    "git_commit",
+    "android_release",
+    "sdk",
+    "logical_project",
+    "chip",
+}
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -482,6 +502,41 @@ def _validate_evidence_v2(
         allow_empty=True,
     )
     evidence["residual_blockers"] = residual or []
+    if "evidence_job_root" in data or "evidence_output_dir" in data:
+        job_root = _normalize_field_path(
+            data.get("evidence_job_root"),
+            "evidence.evidence_job_root",
+            issues,
+        )
+        output_dir = _normalize_field_path(
+            data.get("evidence_output_dir"),
+            "evidence.evidence_output_dir",
+            issues,
+        )
+        if job_root is not None:
+            evidence["evidence_job_root"] = job_root
+        if output_dir is not None:
+            evidence["evidence_output_dir"] = output_dir
+        if job_root is not None and output_dir is not None and not is_within(output_dir, job_root):
+            issues.append({
+                "field": "evidence.evidence_output_dir",
+                "code": "SCHEMA_EVIDENCE_OUTPUT_OUTSIDE_JOB",
+                "message": "evidence_output_dir must remain inside the immutable evidence_job_root",
+            })
+    if "supporting_documents" in data:
+        supporting = _validate_string_list(
+            data.get("supporting_documents"),
+            "evidence.supporting_documents",
+            issues,
+            allow_empty=True,
+        )
+        evidence["supporting_documents"] = supporting or []
+    if "handoff_json_sha256" in data:
+        evidence["handoff_json_sha256"] = _validate_sha256(
+            data.get("handoff_json_sha256"),
+            "evidence.handoff_json_sha256",
+            issues,
+        )
     return evidence, statuses, status_blockers
 
 
@@ -586,7 +641,10 @@ def validate_profile_data(data: Any) -> ProjectProfile:
     common_path_fields = ("source_project", "sys_dir", "out_dir", "key_dir")
     path_fields = common_path_fields if is_v2 else common_path_fields + ("tools_archive",)
     for field in path_fields:
-        normalized_paths[field] = _normalize_field_path(data.get(field), field, issues)
+        if is_v2 and field in {"sys_dir", "out_dir"} and data.get(field) is None:
+            normalized_paths[field] = None
+        else:
+            normalized_paths[field] = _normalize_field_path(data.get(field), field, issues)
     normalized_paths.setdefault("tools_archive", None)
 
     tools_sha256: str | None = None
@@ -594,7 +652,9 @@ def validate_profile_data(data: Any) -> ProjectProfile:
         tools_sha256 = _validate_sha256(data.get("tools_sha256"), "tools_sha256", issues)
 
     min_free_bytes = data.get("min_free_bytes", DEFAULT_MIN_FREE_BYTES)
-    if not _is_int(min_free_bytes) or min_free_bytes <= 0:
+    if is_v2 and min_free_bytes is None:
+        pass
+    elif not _is_int(min_free_bytes) or min_free_bytes <= 0:
         issues.append({"field": "min_free_bytes", "code": "SCHEMA_INVALID_VALUE", "message": "must be a positive integer"})
 
     jobs = data.get("jobs")
@@ -650,6 +710,19 @@ def validate_profile_data(data: Any) -> ProjectProfile:
             issues,
         )
         project_facts = _validate_project_facts_v2(data.get("project_facts"), issues)
+
+        unverified_fields = {
+            item["field"]: item["status"]
+            for item in evidence.get("unverified_fields", [])
+            if isinstance(item, dict) and "field" in item
+        }
+        for nullable_field in ("sys_dir", "out_dir", "jobs", "min_free_bytes"):
+            if data.get(nullable_field) is None and nullable_field not in unverified_fields:
+                issues.append({
+                    "field": nullable_field,
+                    "code": "SCHEMA_UNVERIFIED_FIELD_NOT_DECLARED",
+                    "message": "null/unresolved v2 field must be declared in evidence.unverified_fields",
+                })
 
         supported_set = {operation for operation in supported_operations}
         expected_blocked = set(Operation) - supported_set
@@ -796,13 +869,15 @@ def validate_profile_data(data: Any) -> ProjectProfile:
 
         cwd: str | None = None
         raw_cwd = toolchain_raw.get("cwd")
-        if out_dir is not None and isinstance(raw_cwd, str):
+        if isinstance(raw_cwd, str) and (out_dir is not None or (is_v2 and tools_dir is not None)):
             try:
-                cwd_tokens = {"out_dir": out_dir}
+                cwd_tokens: dict[str, str] = {}
+                if out_dir is not None:
+                    cwd_tokens["out_dir"] = out_dir
                 if is_v2 and tools_dir is not None:
                     cwd_tokens["tools_dir"] = tools_dir
                 expanded_cwd = _expand_template(raw_cwd, cwd_tokens)
-                cwd_allowed = is_within(expanded_cwd, out_dir, allow_equal=True)
+                cwd_allowed = is_within(expanded_cwd, out_dir, allow_equal=True) if out_dir is not None else False
                 if is_v2 and tools_dir is not None:
                     cwd_allowed = cwd_allowed or is_within(expanded_cwd, tools_dir, allow_equal=True)
                 if not cwd_allowed:
@@ -828,6 +903,8 @@ def validate_profile_data(data: Any) -> ProjectProfile:
             key_prefix = None
 
         write_dirs: list[str] = []
+        deferred_write_dirs: list[str] = []
+        sentinel_out_dir = "/__otatool_deferred_out_dir__"
         write_dirs_raw = toolchain_raw.get("write_dirs", ["{out_dir}"])
         if not isinstance(write_dirs_raw, list) or not write_dirs_raw:
             issues.append({
@@ -835,6 +912,31 @@ def validate_profile_data(data: Any) -> ProjectProfile:
                 "code": "SCHEMA_INVALID_VALUE",
                 "message": "must be a non-empty array of output directory paths",
             })
+        elif out_dir is None and is_v2:
+            seen_write_dirs: set[str] = set()
+            for index, raw_write_dir in enumerate(write_dirs_raw):
+                field = f"toolchain.write_dirs[{index}]"
+                if not isinstance(raw_write_dir, str):
+                    issues.append({"field": field, "code": "SCHEMA_INVALID_TYPE", "message": "must be a path string"})
+                    continue
+                try:
+                    deferred_expanded = _expand_template(raw_write_dir, {"out_dir": sentinel_out_dir})
+                except ValueError as exc:
+                    issues.append({"field": field, "code": "SCHEMA_INVALID_PATH", "message": str(exc)})
+                    continue
+                if not is_within(deferred_expanded, sentinel_out_dir, allow_equal=True):
+                    issues.append({
+                        "field": field,
+                        "code": "SCHEMA_WRITE_DIR_OUTSIDE_OUT_DIR",
+                        "message": "write directory template must resolve inside the future authorized out_dir",
+                    })
+                    continue
+                if deferred_expanded in seen_write_dirs:
+                    issues.append({"field": field, "code": "SCHEMA_DUPLICATE_ITEM", "message": "duplicate write directory"})
+                    continue
+                seen_write_dirs.add(deferred_expanded)
+                deferred_write_dirs.append(deferred_expanded)
+                write_dirs.append(raw_write_dir)
         elif out_dir is not None:
             seen_write_dirs: set[str] = set()
             for index, raw_write_dir in enumerate(write_dirs_raw):
@@ -880,9 +982,32 @@ def validate_profile_data(data: Any) -> ProjectProfile:
                     issues.append({"field": field, "code": "SCHEMA_MISSING_FIELD", "message": "output path is required for each supported operation"})
                     continue
                 raw_output = outputs_raw[operation.value]
-                if not isinstance(raw_output, str) or out_dir is None:
-                    if not isinstance(raw_output, str):
-                        issues.append({"field": field, "code": "SCHEMA_INVALID_TYPE", "message": "must be a path string"})
+                if not isinstance(raw_output, str):
+                    issues.append({"field": field, "code": "SCHEMA_INVALID_TYPE", "message": "must be a path string"})
+                    continue
+                if out_dir is None:
+                    if not is_v2:
+                        continue
+                    try:
+                        deferred_output = _expand_template(raw_output, {"out_dir": sentinel_out_dir})
+                    except ValueError as exc:
+                        issues.append({"field": field, "code": "SCHEMA_INVALID_PATH", "message": str(exc)})
+                        continue
+                    if not is_within(deferred_output, sentinel_out_dir):
+                        issues.append({
+                            "field": field,
+                            "code": "SCHEMA_OUTPUT_OUTSIDE_OUT_DIR",
+                            "message": "output template must resolve to a file inside the future authorized out_dir",
+                        })
+                        continue
+                    if deferred_write_dirs and not any(is_within(deferred_output, directory) for directory in deferred_write_dirs):
+                        issues.append({
+                            "field": field,
+                            "code": "SCHEMA_OUTPUT_OUTSIDE_WRITE_DIRS",
+                            "message": "output template must be inside a configured write directory template",
+                        })
+                        continue
+                    outputs[operation] = raw_output
                     continue
                 try:
                     normalized_output = _expand_template(raw_output, {"out_dir": out_dir})
@@ -937,11 +1062,16 @@ def validate_profile_data(data: Any) -> ProjectProfile:
                 ("toolchain.executable.path", toolchain.executable.path),
                 ("toolchain.cwd", toolchain.cwd),
             ])
-            v2_paths.extend((f"toolchain.write_dirs[{index}]", path) for index, path in enumerate(toolchain.write_dirs))
-            v2_paths.extend(
-                (f"toolchain.outputs.{operation.value}", path)
-                for operation, path in toolchain.outputs.items()
-            )
+            if out_dir is not None:
+                v2_paths.extend((f"toolchain.write_dirs[{index}]", path) for index, path in enumerate(toolchain.write_dirs))
+                v2_paths.extend(
+                    (f"toolchain.outputs.{operation.value}", path)
+                    for operation, path in toolchain.outputs.items()
+                )
+        for evidence_field in ("evidence_job_root", "evidence_output_dir"):
+            evidence_path = evidence.get(evidence_field)
+            if isinstance(evidence_path, str):
+                v2_paths.append((f"evidence.{evidence_field}", evidence_path))
         for field, path in v2_paths:
             if not is_within(path, authorized_root, allow_equal=True):
                 issues.append({
@@ -977,6 +1107,91 @@ def validate_profile_data(data: Any) -> ProjectProfile:
         evidence=evidence,
         project_facts=project_facts,
     )
+
+
+def resolve_profile_for_output(
+    profile: ProjectProfile,
+    requested_out_dir: str | None,
+) -> ProjectProfile:
+    """Resolve an unresolved v2 out_dir to a fresh authorized directory without guessing."""
+
+    if profile.out_dir is not None:
+        if requested_out_dir is None:
+            return profile
+        normalized = normalize_absolute_path(requested_out_dir)
+        if normalized != profile.out_dir:
+            raise ValueError(
+                "profile already defines out_dir; a different runtime output_dir override is not allowed"
+            )
+        return profile
+    if profile.schema_version < PROFILE_SCHEMA_VERSION_V2:
+        raise ValueError("v1 profiles must define out_dir")
+    if not isinstance(requested_out_dir, str) or not requested_out_dir:
+        raise ValueError(
+            "profile out_dir is explicitly unverified; provide a fresh authorized output_dir at plan/run time"
+        )
+    normalized_out = normalize_absolute_path(requested_out_dir)
+    authorized_root = runtime_authorized_root(profile)
+    if authorized_root is None:
+        raise ValueError("profile runtime.authorized_root is required to authorize a fresh out_dir")
+    if not is_within(normalized_out, authorized_root):
+        raise ValueError(
+            "fresh output_dir must be strictly inside runtime.authorized_root"
+        )
+    for protected_name, protected_path in (
+        ("key_dir", profile.key_dir),
+        ("toolchain.tools_dir", profile.toolchain.tools_dir),
+    ):
+        if is_within(normalized_out, protected_path, allow_equal=True) or is_within(
+            protected_path, normalized_out, allow_equal=True
+        ):
+            raise ValueError(f"fresh output_dir must not overlap {protected_name}")
+    evidence_job_root = profile.evidence.get("evidence_job_root")
+    if isinstance(evidence_job_root, str) and (
+        is_within(normalized_out, evidence_job_root, allow_equal=True)
+        or is_within(evidence_job_root, normalized_out, allow_equal=True)
+    ):
+        raise ValueError("fresh output_dir must not overlap the immutable M0 evidence job directory")
+
+    outputs: dict[Operation, str] = {}
+    for operation, raw_output in profile.toolchain.outputs.items():
+        expanded_output = _expand_template(raw_output, {"out_dir": normalized_out})
+        if not is_within(expanded_output, normalized_out):
+            raise ValueError(
+                f"output template for {operation.value} escapes the fresh output_dir"
+            )
+        outputs[operation] = expanded_output
+
+    write_dirs: list[str] = []
+    seen_write_dirs: set[str] = set()
+    for raw_write_dir in profile.toolchain.write_dirs:
+        expanded_write_dir = _expand_template(raw_write_dir, {"out_dir": normalized_out})
+        if not is_within(expanded_write_dir, normalized_out, allow_equal=True):
+            raise ValueError("write directory template escapes the fresh output_dir")
+        marker = (
+            expanded_write_dir.casefold()
+            if path_flavor(expanded_write_dir) == "windows"
+            else expanded_write_dir
+        )
+        if marker not in seen_write_dirs:
+            seen_write_dirs.add(marker)
+            write_dirs.append(expanded_write_dir)
+    for operation, output_path in outputs.items():
+        if not any(is_within(output_path, directory) for directory in write_dirs):
+            raise ValueError(
+                f"output for {operation.value} is outside the resolved write directories"
+            )
+    resolved_toolchain = replace(
+        profile.toolchain,
+        outputs=outputs,
+        write_dirs=tuple(write_dirs),
+    )
+    return replace(profile, out_dir=normalized_out, toolchain=resolved_toolchain)
+
+
+def runtime_authorized_root(profile: ProjectProfile) -> str | None:
+    value = profile.runtime.get("authorized_root") if profile.runtime else None
+    return value if isinstance(value, str) else None
 
 
 def ensure_verified_for_execution(profile: ProjectProfile) -> None:

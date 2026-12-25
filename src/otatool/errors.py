@@ -130,6 +130,23 @@ class ToolchainIntegrityError(OtaToolError):
     code = "TOOLCHAIN_INTEGRITY_FAILED"
 
 
+class OperationBlockedError(OtaToolError):
+    exit_code = ExitCode.PREFLIGHT_FAILED
+    code = "OPERATION_BLOCKED"
+
+    def __init__(self, operation: str, blockers: Iterable[str]) -> None:
+        reasons = list(blockers)
+        super().__init__(
+            f"operation {operation!r} is explicitly blocked: " + "; ".join(reasons),
+            details={"operation": operation, "blockers": reasons},
+        )
+
+
+class OutDirUnverifiedError(OtaToolError):
+    exit_code = ExitCode.PREFLIGHT_FAILED
+    code = "OUT_DIR_UNVERIFIED"
+
+
 class InternalError(OtaToolError):
     exit_code = ExitCode.INTERNAL_ERROR
     code = "INTERNAL_ERROR"

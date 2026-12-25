@@ -169,11 +169,29 @@ def handle_profile_validate(args: argparse.Namespace) -> dict[str, Any]:
 def _build_request(args: argparse.Namespace) -> PackageRequest:
     profile = load_profile(args.profile)
     operation = Operation(args.operation)
+    runtime_platform = profile.runtime.get("platform") if profile.runtime else None
     inputs = _parse_inputs(
         args.input,
-        runtime_platform=profile.runtime.get("platform") if profile.runtime else None,
+        runtime_platform=runtime_platform,
     )
-    return PackageRequest(profile=profile, operation=operation, inputs=inputs)
+    requested_output_dir = getattr(args, "output_dir", None)
+    output_dir: str | None = None
+    if requested_output_dir:
+        if profile.out_dir is not None:
+            raise UsageError("--output-dir is only valid when profile out_dir is null/unresolved")
+        try:
+            output_dir = normalize_request_input(
+                requested_output_dir,
+                runtime_platform=runtime_platform,
+            )
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise UsageError(f"cannot resolve --output-dir: {exc}") from exc
+    return PackageRequest(
+        profile=profile,
+        operation=operation,
+        inputs=inputs,
+        output_dir=output_dir,
+    )
 
 
 def handle_preflight(args: argparse.Namespace) -> dict[str, Any]:
@@ -305,6 +323,11 @@ def build_parser() -> argparse.ArgumentParser:
             default=[],
             metavar="NAME=PATH",
             help="package input; repeat for base_package and target_package",
+        )
+        command.add_argument(
+            "--output-dir",
+            metavar="PATH",
+            help="fresh authorized output directory for a v2 profile whose reusable out_dir is unverified/null",
         )
 
     preflight = subparsers.add_parser("preflight", help="run read-only readiness checks")

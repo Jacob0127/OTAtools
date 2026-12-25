@@ -16,7 +16,7 @@ from .models import (
     ProjectProfile,
 )
 from .preflight import Probe, run_preflight
-from .profile import is_within, path_flavor
+from .profile import is_within, path_flavor, resolve_profile_for_output
 
 PLAN_SCHEMA_VERSION = 1
 
@@ -118,7 +118,10 @@ def _planned_write_dirs(
 def build_job_plan(request: PackageRequest, report: PreflightReport) -> JobPlan:
     if not report.ok:
         raise PreflightFailedError(report.failed_required_ids)
-    profile = request.profile
+    try:
+        profile = resolve_profile_for_output(request.profile, request.output_dir)
+    except ValueError as exc:
+        raise PlanningError(str(exc)) from exc
     operation = request.operation
     argv = build_fixed_argv(profile, operation, report.input_fingerprints)
     ordered_fingerprints = tuple(
@@ -128,8 +131,11 @@ def build_job_plan(request: PackageRequest, report: PreflightReport) -> JobPlan:
     )
     return JobPlan(
         plan_version=PLAN_SCHEMA_VERSION,
+        profile_schema_version=profile.schema_version,
         profile_id=profile.profile_id,
         operation=operation,
+        toolchain_version=profile.toolchain.toolchain_version,
+        toolchain_source_kind=profile.toolchain.source_kind,
         argv=argv,
         cwd=profile.toolchain.cwd,
         inputs=ordered_fingerprints,
