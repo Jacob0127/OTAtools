@@ -258,6 +258,8 @@ class RealOtaValidator:
         *,
         expected_otacert_fingerprint: str,
         expected_otacert_fingerprint_algorithm: str | None = None,
+        expected_otacert_der_sha1: str | None = None,
+        expected_public_key_spki_sha256: str | None = None,
         expected_device: str = "T817",
         expected_sdk_level: int = 36,
         expected_android_release: int = 16,
@@ -275,6 +277,19 @@ class RealOtaValidator:
                 expected_otacert_fingerprint,
                 expected_otacert_fingerprint_algorithm,
             )
+        )
+        self.expected_otacert_der_sha1 = (
+            normalize_profile_certificate_fingerprint(
+                expected_otacert_der_sha1,
+                "x509_der_sha1",
+            )[0]
+            if expected_otacert_der_sha1 is not None
+            else None
+        )
+        self.expected_public_key_spki_sha256 = (
+            normalize_certificate_fingerprint(expected_public_key_spki_sha256)
+            if expected_public_key_spki_sha256 is not None
+            else None
         )
         self.expected_device = expected_device
         self.expected_sdk_level = expected_sdk_level
@@ -349,6 +364,8 @@ class RealOtaValidator:
         metadata: dict[str, str] = {}
         payload_properties: dict[str, str] = {}
         actual_otacert_fp: str | None = None
+        actual_otacert_der_sha1: str | None = None
+        actual_otacert_spki_sha256: str | None = None
         try:
             with zipfile.ZipFile(path, "r") as archive:
                 members = archive.infolist()
@@ -517,23 +534,52 @@ class RealOtaValidator:
                                                                     otacert_bytes,
                                                                     algorithm="x509_der_sha1",
                                                                 )
+                                                                actual_otacert_der_sha1 = actual_otacert_fp
                                                             else:
                                                                 actual_otacert_fp = self.certificate_service.certificate_fingerprint(otacert_bytes)
+                                                                if self.expected_otacert_der_sha1 is not None:
+                                                                    actual_otacert_der_sha1 = self.certificate_service.certificate_fingerprint(
+                                                                        otacert_bytes,
+                                                                        algorithm="x509_der_sha1",
+                                                                    )
+                                                            if self.expected_public_key_spki_sha256 is not None:
+                                                                actual_otacert_spki_sha256 = (
+                                                                    self.certificate_service.certificate_spki_sha256(otacert_bytes)
+                                                                )
                                                         except OtaToolError as exc:
                                                             structure_reason = exc.code
                                                             checks.append(_check("otacert.fingerprint", False, structure_reason, "embedded public certificate could not be fingerprinted"))
                                                         else:
-                                                            if actual_otacert_fp == self.expected_otacert_fingerprint:
+                                                            primary_ok = actual_otacert_fp == self.expected_otacert_fingerprint
+                                                            sha1_ok = (
+                                                                self.expected_otacert_der_sha1 is None
+                                                                or actual_otacert_der_sha1 == self.expected_otacert_der_sha1
+                                                            )
+                                                            spki_ok = (
+                                                                self.expected_public_key_spki_sha256 is None
+                                                                or actual_otacert_spki_sha256 == self.expected_public_key_spki_sha256
+                                                            )
+                                                            if primary_ok and sha1_ok and spki_ok:
                                                                 algorithm_label = (
                                                                     "SHA-1"
                                                                     if self.expected_otacert_fingerprint_algorithm == "x509_der_sha1"
                                                                     else "SHA-256"
                                                                 )
                                                                 checks.append(_check("otacert.fingerprint", True, "OTA_OTACERT_FINGERPRINT_OK", f"embedded otacert {algorithm_label} matches expected public certificate fingerprint"))
+                                                                if self.expected_otacert_der_sha1 is not None:
+                                                                    checks.append(_check("otacert.der_sha1", True, "OTA_OTACERT_DER_SHA1_OK", "embedded otacert X.509 DER SHA-1 matches expected public certificate"))
+                                                                if self.expected_public_key_spki_sha256 is not None:
+                                                                    checks.append(_check("otacert.spki_sha256", True, "OTA_OTACERT_SPKI_SHA256_OK", "embedded otacert SPKI DER SHA-256 matches expected public key"))
                                                                 structure_valid = True
-                                                            else:
+                                                            elif not primary_ok:
                                                                 structure_reason = "OTA_OTACERT_FINGERPRINT_MISMATCH"
                                                                 checks.append(_check("otacert.fingerprint", False, structure_reason, "embedded otacert fingerprint does not match expected public certificate"))
+                                                            elif not sha1_ok:
+                                                                structure_reason = "OTA_OTACERT_DER_SHA1_MISMATCH"
+                                                                checks.append(_check("otacert.der_sha1", False, structure_reason, "embedded otacert X.509 DER SHA-1 does not match expected public certificate"))
+                                                            else:
+                                                                structure_reason = "OTA_OTACERT_SPKI_MISMATCH"
+                                                                checks.append(_check("otacert.spki_sha256", False, structure_reason, "embedded otacert SPKI DER SHA-256 does not match expected public key"))
         except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError, ValueError, KeyError) as exc:
             structure_reason = structure_reason or "OTA_ARCHIVE_INVALID"
             checks.append(_check("archive.zip", False, structure_reason, f"cannot read valid AB OTA ZIP: {type(exc).__name__}"))
@@ -553,6 +599,16 @@ class RealOtaValidator:
         else:
             evidence["embedded_otacert_sha256"] = actual_otacert_fp
             evidence["expected_otacert_sha256"] = self.expected_otacert_fingerprint
+        if actual_otacert_der_sha1 is not None:
+            evidence["embedded_otacert_der_sha1"] = actual_otacert_der_sha1
+            evidence["embedded_otacert_sha1"] = actual_otacert_der_sha1
+        if self.expected_otacert_der_sha1 is not None:
+            evidence["expected_otacert_der_sha1"] = self.expected_otacert_der_sha1
+            evidence["expected_otacert_sha1"] = self.expected_otacert_der_sha1
+        if actual_otacert_spki_sha256 is not None:
+            evidence["embedded_otacert_spki_sha256"] = actual_otacert_spki_sha256
+        if self.expected_public_key_spki_sha256 is not None:
+            evidence["expected_otacert_spki_sha256"] = self.expected_public_key_spki_sha256
 
         signature_verified = False
         signature_status = "skipped_structure_invalid"

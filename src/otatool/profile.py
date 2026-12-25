@@ -76,6 +76,7 @@ TOP_LEVEL_OPTIONAL_V2 = {
     "min_free_bytes",
     "project_facts",
     "signing_certificate_fingerprint_algorithm",
+    "signing_certificate_der_sha1",
     "signing_public_key_spki_sha256",
     "signature_verifier",
 }
@@ -305,6 +306,13 @@ def _validate_plain_string(
 def _validate_sha256(value: Any, field: str, issues: list[dict[str, str]]) -> str | None:
     if not isinstance(value, str) or SHA256_RE.fullmatch(value) is None:
         issues.append({"field": field, "code": "SCHEMA_INVALID_SHA256", "message": "must be exactly 64 hexadecimal characters"})
+        return None
+    return value.lower()
+
+
+def _validate_sha1(value: Any, field: str, issues: list[dict[str, str]]) -> str | None:
+    if not isinstance(value, str) or SHA1_RE.fullmatch(value) is None:
+        issues.append({"field": field, "code": "SCHEMA_INVALID_SHA1", "message": "must be exactly 40 hexadecimal characters"})
         return None
     return value.lower()
 
@@ -919,6 +927,7 @@ def validate_profile_data(data: Any) -> ProjectProfile:
     blocked_operations: dict[Operation, tuple[str, ...]] = {}
     signing_certificate_fingerprint: str | None = None
     signing_certificate_fingerprint_algorithm: str | None = None
+    signing_certificate_der_sha1: str | None = None
     signing_public_key_spki_sha256: str | None = None
     signature_verifier: dict[str, Any] | None = None
     runtime: dict[str, Any] = {}
@@ -963,6 +972,12 @@ def validate_profile_data(data: Any) -> ProjectProfile:
             signing_public_key_spki_sha256 = _validate_sha256(
                 data.get("signing_public_key_spki_sha256"),
                 "signing_public_key_spki_sha256",
+                issues,
+            )
+        if "signing_certificate_der_sha1" in data:
+            signing_certificate_der_sha1 = _validate_sha1(
+                data.get("signing_certificate_der_sha1"),
+                "signing_certificate_der_sha1",
                 issues,
             )
         project_facts = _validate_project_facts_v2(data.get("project_facts"), issues)
@@ -1381,6 +1396,7 @@ def validate_profile_data(data: Any) -> ProjectProfile:
         blocked_operations=blocked_operations,
         signing_certificate_fingerprint=signing_certificate_fingerprint,
         signing_certificate_fingerprint_algorithm=signing_certificate_fingerprint_algorithm,
+        signing_certificate_der_sha1=signing_certificate_der_sha1,
         signing_public_key_spki_sha256=signing_public_key_spki_sha256,
         signature_verifier=signature_verifier,
         runtime=runtime,

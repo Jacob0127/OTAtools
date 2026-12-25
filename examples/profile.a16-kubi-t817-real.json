@@ -17,6 +17,9 @@
   ],
   "verified": true,
   "signing_certificate_fingerprint": "c8be8fc1c5e1503fcd28306d21f7f1ff6e4ae4f27b35af2d098fb0cbe870d025",
+  "signing_certificate_fingerprint_algorithm": "x509_der_sha256",
+  "signing_certificate_der_sha1": "6ef5a4717a684ce36b13fd46e0422b3f82ea813d",
+  "signing_public_key_spki_sha256": "1ae8707acfa9eb277b9c20cdabd3b1937fce5dce3084e8d4c24779db5b301fab",
   "blocked_operations": {
     "downgrade_wipe": [
       "M0 did not execute clear-data downgrade (-d/-w); downgrade_wipe argv and behavior remain unverified."
@@ -53,7 +56,8 @@
     "supporting_documents": [
       "docs/profiles/a16_kubi_verified.md",
       "docs/evidence/2026-12-25-m0-real-environment.md",
-      "docs/evidence/2026-12-25-m0-retention-and-a17-availability.md"
+      "docs/evidence/2026-12-25-m0-retention-and-a17-availability.md",
+      "docs/evidence/2026-12-25-a17-profile-hash-erratum.md"
     ],
     "handoff_json_sha256": "b6b37762d68407b3a14df079311ef77e50cd7ddb60da041622169dd0565ad5b0",
     "recorded_date": "2026-12-25",

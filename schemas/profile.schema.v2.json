@@ -77,6 +77,7 @@
     "signing_certificate_fingerprint_algorithm": {
       "enum": ["x509_der_sha256", "x509_der_sha1"]
     },
+    "signing_certificate_der_sha1": { "$ref": "#/$defs/sha1" },
     "signing_public_key_spki_sha256": { "$ref": "#/$defs/sha256" },
     "signature_verifier": { "$ref": "#/$defs/signatureVerifier" },
     "blocked_operations": {

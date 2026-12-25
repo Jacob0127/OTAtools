@@ -53,7 +53,11 @@ FULL_SHA = "adc07c3a8ee44354333934133598caa8bc285a855520b2abf98614a11c6c9965"
 DIFF_SHA = "1fa7b66e1a2f5f2958a42ebf0f213cc106fb286118d48e0f5fa8f23deefca2b7"
 WIPE_SHA = "a4ce8952952fa84c1da8e96ed7c7bdffaa470a92606e44edfaa982a9d010f5b0"
 KEEP_SHA = "c2f7a9579b9eeb9b9fa2d9c2ac6d040ff9fa9976d18043406887b8bdefde3523"
-OTACERT_SHA1 = "0ec634d05b04ac103e1b7b13513c4949408f4b2f"
+OTACERT_SHA256 = "0ec634d05b04ac103e1b7b13513c4949408f4b2fb669a1297a8ff90b1084e614"
+OTACERT_DER_SHA1 = "bb098cb8050307eabb51b0557f4ccd22f80453bc"
+A16_CERT_SHA256 = "c8be8fc1c5e1503fcd28306d21f7f1ff6e4ae4f27b35af2d098fb0cbe870d025"
+A16_CERT_DER_SHA1 = "6ef5a4717a684ce36b13fd46e0422b3f82ea813d"
+A16_SPKI_SHA256 = "1ae8707acfa9eb277b9c20cdabd3b1937fce5dce3084e8d4c24779db5b301fab"
 SPKI_SHA256 = "cdc3a3fa84e8f8b559dc2ea66bccc2c7855ef3e922cf1f29d528dae94f52b5af"
 
 
@@ -153,8 +157,10 @@ class RealA17ProfileTests(unittest.TestCase):
             ),
         )
         self.assertEqual(profile.blocked_operations, {})
-        self.assertEqual(profile.signing_certificate_fingerprint, OTACERT_SHA1)
-        self.assertEqual(profile.signing_certificate_fingerprint_algorithm, "x509_der_sha1")
+        self.assertEqual(profile.signing_certificate_fingerprint, OTACERT_SHA256)
+        self.assertEqual(len(profile.signing_certificate_fingerprint), 64)
+        self.assertEqual(profile.signing_certificate_fingerprint_algorithm, "x509_der_sha256")
+        self.assertEqual(profile.signing_certificate_der_sha1, OTACERT_DER_SHA1)
         self.assertEqual(profile.signing_public_key_spki_sha256, SPKI_SHA256)
         self.assertEqual(profile.toolchain.source_kind, "prebuilt_directory")
         self.assertEqual(profile.toolchain.executable.sha256, TOOL_SHA)
@@ -176,8 +182,9 @@ class RealA17ProfileTests(unittest.TestCase):
             "d43d09b5e92f83d8e7a367df2144d2b4447b9d0122c2d59a698d0c49ed5901cc",
         )
         self.assertEqual(len(profile.toolchain.supporting_tools), 6)
-        self.assertEqual(profile.evidence["commit"], "c884a7dbbe9cc31dc9d6256672ced0870278a6fc")
+        self.assertEqual(profile.evidence["commit"], "7b861f7a526e3c4d338906ec9be5632c5b1705b7")
         self.assertEqual(profile.evidence["handoff_json_sha256"], "5929894132e02a8fb44025e5e393bfb6af92b1b884033cce0d3bceb499e87193")
+        self.assertIn("docs/evidence/2026-12-25-a17-profile-hash-erratum.md", profile.evidence["supporting_documents"])
         self.assertEqual(profile.evidence["immutable_evidence_job_roots"], [EVIDENCE_JOB_ROOT, DOWNGRADE_JOB_ROOT])
         for operation in Operation:
             status = profile.evidence["operation_status"][operation.value]
@@ -212,10 +219,10 @@ class RealA17ProfileTests(unittest.TestCase):
             "REFERENCE_DIFF_BYTES_DIFFER",
             "PYTHON_311_RUNTIME_UNAVAILABLE",
             "SIGNATURE_VERIFIER_CONTEXT_RETROACTIVE",
-            "CERT_FINGERPRINT_LABEL_DISCREPANCY",
-            "M0_PROFILE_HANDOFF_HASH_DISCREPANCY",
         ):
             self.assertIn(marker, risks)
+        self.assertNotIn("CERT_FINGERPRINT_LABEL_DISCREPANCY", risks)
+        self.assertNotIn("M0_PROFILE_HANDOFF_HASH_DISCREPANCY", risks)
         self.assertNotIn("DELTA_GENERATOR_HASH_UNVERIFIED", risks)
 
     def test_a17_signature_verifier_contract_is_embedded_without_key_material(self) -> None:
@@ -338,19 +345,23 @@ class RealA17ProfileTests(unittest.TestCase):
         self.assertEqual(a16.supported_operations, (Operation.FULL, Operation.UPGRADE_DELTA))
         self.assertEqual(set(a16.blocked_operations), {Operation.DOWNGRADE_WIPE, Operation.DOWNGRADE_KEEP})
         self.assertEqual(len(a16.signing_certificate_fingerprint), 64)
-        self.assertIsNone(a16.signing_certificate_fingerprint_algorithm)
+        self.assertEqual(a16.signing_certificate_fingerprint, A16_CERT_SHA256)
+        self.assertEqual(a16.signing_certificate_fingerprint_algorithm, "x509_der_sha256")
+        self.assertEqual(a16.signing_certificate_der_sha1, A16_CERT_DER_SHA1)
+        self.assertEqual(a16.signing_public_key_spki_sha256, A16_SPKI_SHA256)
 
         data = copy.deepcopy(self.raw)
-        data["signing_certificate_fingerprint_algorithm"] = "x509_der_sha256"
+        data["signing_certificate_fingerprint_algorithm"] = "x509_der_sha1"
         with self.assertRaises(ProfileValidationError) as context:
             validate_profile_data(data)
         self.assertIn("SCHEMA_FINGERPRINT_ALGORITHM_MISMATCH", {i["code"] for i in context.exception.issues})
 
         data = copy.deepcopy(self.raw)
         data.pop("signing_certificate_fingerprint_algorithm")
-        with self.assertRaises(ProfileValidationError) as context:
-            validate_profile_data(data)
-        self.assertIn("SCHEMA_FINGERPRINT_ALGORITHM_MISMATCH", {i["code"] for i in context.exception.issues})
+        omitted = validate_profile_data(data)
+        self.assertEqual(len(omitted.signing_certificate_fingerprint), 64)
+        self.assertIsNone(omitted.signing_certificate_fingerprint_algorithm)
+        self.assertEqual(omitted.signing_certificate_der_sha1, OTACERT_DER_SHA1)
 
     def test_strict_schema_rejects_missing_outputs_tampered_verifier_and_bad_supporting_paths(self) -> None:
         data = copy.deepcopy(self.raw)

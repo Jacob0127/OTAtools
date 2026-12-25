@@ -168,6 +168,31 @@ class OpenSSLCertificateService:
         digest = hashlib.sha1(output.stdout) if algorithm == "x509_der_sha1" else hashlib.sha256(output.stdout)
         return digest.hexdigest()
 
+    def certificate_spki_sha256(self, certificate: str | os.PathLike[str] | bytes) -> str:
+        if isinstance(certificate, bytes):
+            public_pem = self._run(
+                [self.openssl_binary, "x509", "-inform", "PEM", "-pubkey", "-noout"],
+                input_bytes=certificate,
+            )
+        else:
+            cert_path = self._require_source_file(certificate, "public certificate")
+            public_pem = self._run(
+                [self.openssl_binary, "x509", "-in", str(cert_path), "-pubkey", "-noout"]
+            )
+        if public_pem.returncode != 0 or not public_pem.stdout:
+            raise KeyPairingError(
+                f"OpenSSL could not extract certificate public key (rc={public_pem.returncode})"
+            )
+        public_spki = self._run(
+            [self.openssl_binary, "pkey", "-pubin", "-inform", "PEM", "-outform", "DER"],
+            input_bytes=public_pem.stdout,
+        )
+        if public_spki.returncode != 0 or not public_spki.stdout:
+            raise KeyPairingError(
+                f"OpenSSL could not serialize certificate SPKI (rc={public_spki.returncode})"
+            )
+        return hashlib.sha256(public_spki.stdout).hexdigest()
+
     def verify_pair(
         self,
         pk8_path: str | os.PathLike[str],
@@ -175,6 +200,7 @@ class OpenSSLCertificateService:
         *,
         expected_certificate_fingerprint: str | None = None,
         expected_certificate_fingerprint_algorithm: str | None = None,
+        expected_certificate_der_sha1: str | None = None,
         expected_public_key_spki_sha256: str | None = None,
     ) -> PairingResult:
         private_path = self._require_source_file(pk8_path, "PK8 key file")
@@ -240,6 +266,13 @@ class OpenSSLCertificateService:
         elif expected_certificate_fingerprint_algorithm is not None:
             if expected_certificate_fingerprint_algorithm not in {"x509_der_sha256", "x509_der_sha1"}:
                 raise ValueError("certificate fingerprint algorithm must be x509_der_sha256 or x509_der_sha1")
+        if expected_certificate_der_sha1 is not None:
+            expected_sha1, _ = normalize_profile_certificate_fingerprint(
+                expected_certificate_der_sha1,
+                "x509_der_sha1",
+            )
+            if not hmac.compare_digest(certificate_sha1, expected_sha1):
+                raise KeyPairingError("X.509 DER SHA-1 does not match the profile/evidence")
         if expected_public_key_spki_sha256 is not None:
             expected_spki = normalize_certificate_fingerprint(expected_public_key_spki_sha256)
             if not hmac.compare_digest(public_key_spki_sha256, expected_spki):

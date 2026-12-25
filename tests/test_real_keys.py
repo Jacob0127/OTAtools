@@ -109,7 +109,7 @@ class RealKeyAdapterTests(unittest.TestCase):
             )
         self.assertEqual(context.exception.code, "KEY_PAIRING_FAILED")
 
-    def test_a17_sha1_and_spki_pairing_are_recorded_without_private_material(self) -> None:
+    def test_a16_a17_sha256_der_sha1_and_spki_pairing_are_recorded_without_private_material(self) -> None:
         spki_der = b"SYNTHETIC-SPKI-DER"
         certificate_der = b"SYNTHETIC-X509-DER"
         runner = FakeOpenSSLRunner(
@@ -118,22 +118,26 @@ class RealKeyAdapterTests(unittest.TestCase):
             certificate_der=certificate_der,
         )
         service = OpenSSLCertificateService(runner=runner, require_binary=False)
+        expected_sha256 = hashlib.sha256(certificate_der).hexdigest()
         expected_sha1 = hashlib.sha1(certificate_der).hexdigest()
         expected_spki = hashlib.sha256(spki_der).hexdigest()
         pairing = service.verify_pair(
             self.private_path,
             self.cert_path,
-            expected_certificate_fingerprint=expected_sha1,
-            expected_certificate_fingerprint_algorithm="x509_der_sha1",
+            expected_certificate_fingerprint=expected_sha256,
+            expected_certificate_fingerprint_algorithm="x509_der_sha256",
+            expected_certificate_der_sha1=expected_sha1,
             expected_public_key_spki_sha256=expected_spki,
         )
         self.assertTrue(pairing.match)
+        self.assertEqual(pairing.certificate_sha256, expected_sha256)
         self.assertEqual(pairing.certificate_sha1, expected_sha1)
         self.assertEqual(pairing.public_key_spki_sha256, expected_spki)
         self.assertEqual(
             service.certificate_fingerprint(self.cert_bytes, algorithm="x509_der_sha1"),
             expected_sha1,
         )
+        self.assertEqual(service.certificate_spki_sha256(self.cert_bytes), expected_spki)
 
         private_parent = self.root / "job-a17" / "private"
         private_parent.mkdir(parents=True)
@@ -141,20 +145,23 @@ class RealKeyAdapterTests(unittest.TestCase):
         injector = RealKeyInjector(
             key_dir=self.key_dir,
             key_prefix="releasekey",
-            expected_certificate_fingerprint=expected_sha1,
-            expected_certificate_fingerprint_algorithm="x509_der_sha1",
+            expected_certificate_fingerprint=expected_sha256,
+            expected_certificate_fingerprint_algorithm="x509_der_sha256",
+            expected_certificate_der_sha1=expected_sha1,
             expected_public_key_spki_sha256=expected_spki,
             certificate_service=service,
         )
         result = injector.inject(None, overlay)
-        self.assertEqual(result.certificate_fingerprint, expected_sha1)
-        self.assertEqual(result.certificate_fingerprint_algorithm, "x509_der_sha1")
+        self.assertEqual(result.certificate_fingerprint, expected_sha256)
+        self.assertEqual(result.certificate_fingerprint_algorithm, "x509_der_sha256")
+        self.assertEqual(result.certificate_der_sha1, expected_sha1)
         self.assertEqual(result.public_key_spki_sha256, expected_spki)
         self.assertEqual(
             result.to_manifest_dict(),
             {
-                "certificate_fingerprint": expected_sha1,
-                "certificate_fingerprint_algorithm": "x509_der_sha1",
+                "certificate_fingerprint": expected_sha256,
+                "certificate_fingerprint_algorithm": "x509_der_sha256",
+                "certificate_der_sha1": expected_sha1,
                 "public_key_spki_sha256": expected_spki,
             },
         )
@@ -166,9 +173,18 @@ class RealKeyAdapterTests(unittest.TestCase):
             service.verify_pair(
                 self.private_path,
                 self.cert_path,
-                expected_certificate_fingerprint=expected_sha1,
-                expected_certificate_fingerprint_algorithm="x509_der_sha1",
+                expected_certificate_fingerprint=expected_sha256,
+                expected_certificate_fingerprint_algorithm="x509_der_sha256",
+                expected_certificate_der_sha1=expected_sha1,
                 expected_public_key_spki_sha256="0" * 64,
+            )
+        with self.assertRaises(KeyPairingError):
+            service.verify_pair(
+                self.private_path,
+                self.cert_path,
+                expected_certificate_fingerprint=expected_sha256,
+                expected_certificate_fingerprint_algorithm="x509_der_sha256",
+                expected_certificate_der_sha1="0" * 40,
             )
         with self.assertRaises(ValueError):
             RealKeyInjector(

@@ -145,6 +145,10 @@ class RealA16ProfileTests(unittest.TestCase):
             profile.signing_certificate_fingerprint,
             "c8be8fc1c5e1503fcd28306d21f7f1ff6e4ae4f27b35af2d098fb0cbe870d025",
         )
+        self.assertEqual(profile.signing_certificate_fingerprint_algorithm, "x509_der_sha256")
+        self.assertEqual(profile.signing_certificate_der_sha1, "6ef5a4717a684ce36b13fd46e0422b3f82ea813d")
+        self.assertEqual(profile.signing_public_key_spki_sha256, "1ae8707acfa9eb277b9c20cdabd3b1937fce5dce3084e8d4c24779db5b301fab")
+        self.assertIn("docs/evidence/2026-12-25-a17-profile-hash-erratum.md", profile.evidence["supporting_documents"])
         self.assertEqual(profile.toolchain.toolchain_version, 2)
         self.assertEqual(profile.toolchain.source_kind, "prebuilt_directory")
         self.assertEqual(profile.toolchain.tools_dir, TOOLS_DIR)

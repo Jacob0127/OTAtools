@@ -1,6 +1,6 @@
-# OTAtool M3 真实 runtime 验收清单（v4，待 226 授权执行）
+# OTAtool M3 真实 runtime 验收清单（v5，待 226 授权执行）
 
-状态：本清单尚未在 226 执行。负责人已批准并部署 standalone Python 3.11.18 到 /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3（实体 python3.11 40,999,585 bytes、SHA-256 2d40b6bb...d46c；libpython SHA-256 7350535c...0b83；ldd 无缺失、GLIBC 最高 2.17；标准库 imports 通过；runtime manifest 0600、SHA-256 e04d4e...34bd；runtime 约144 MB；证据 commit 492ddf1），Python 3.11+ 不再属于未就绪环境 blocker。真实 M3 E2E 仍待架构师分配新的 job_root/output_dir 并指派 lead 在 226 执行。v4 本地验证只使用合成小型工具树、合成公开证书、合成 ELF verifier 与 ZIP、假 OpenSSL/签名 command runner、假子进程与合成 AB OTA 包；未提交真实 key、PAC、大型二进制或真实签包。A17 四类产物依据 M0 c884a7d 真实证据，不在本地冒充重新生成。
+状态：本清单尚未在 226 执行。负责人已批准并部署 standalone Python 3.11.18 到 /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3（实体 python3.11 40,999,585 bytes、SHA-256 2d40b6bb...d46c；libpython SHA-256 7350535c...0b83；ldd 无缺失、GLIBC 最高 2.17；标准库 imports 通过；runtime manifest 0600、SHA-256 e04d4e...34bd；runtime 约144 MB；证据 commit 492ddf1），Python 3.11+ 不再属于未就绪环境 blocker。真实 M3 E2E 仍待架构师分配新的 job_root/output_dir 并指派 lead 在 226 执行。v4/v5 本地验证只使用合成小型工具树、合成公开证书、合成 ELF verifier 与 ZIP、假 OpenSSL/签名 command runner、假子进程与合成 AB OTA 包；未提交真实 key、PAC、大型二进制或真实签包。v5 依据 M0 c884a7d 四类产物证据与 work/ota-m0-real-chain@7b861f7 Item58 erratum 纠正 A16/A17 证书摘要与 verifier digest 口径；不在本地冒充重新生成真实签包。
 
 ## 进入 226 前的硬门禁
 
@@ -8,7 +8,7 @@
 2. A17 M0 c884a7d 真实支持集合为 full、upgrade_delta、downgrade_wipe、downgrade_keep；A16 仍仅 full/upgrade_delta。A17 设备刷机、安装、设备端实际 wipe/keep、回滚与刷后验收均未执行；不得由包生成成功推导真机行为。
 3. 两个 A17 evidence job（a17-20261225-1921-t1057 与 a17-downgrade-20261225-200326）均不可复用或覆盖；新运行必须使用负责人指定的新授权 job/out_dir。A16 旧 job 同样不可复用。
 4. 独立签名契约来自 docs/profiles/a17_ota_signature_verification_contract.json（SHA-256 85602af176b0997bd0ab02b090201e1e10489c3142177ca225a9907f6410aa4d）及脱敏盘点说明。真实 verifier 执行仍待批准运行环境；未配置/不可提取时 fail-closed。
-5. M0 a17_t1057_verified.md 自报 JSON 为 42,400 bytes/SHA e815df87...，但 c884a7d Git blob 实际为 41,548 bytes/SHA 5929894132e02a8fb44025e5e393bfb6af92b1b884033cce0d3bceb499e87193；profile 固定实际 Git blob 哈希并保留该差异 blocker，M0 文档需 lead 后续更正。
+5. Item58 erratum 已由 work/ota-m0-real-chain@7b861f7 交付并在 v5 消费：docs/evidence/2026-12-25-a17-profile-hash-erratum.md（SHA-256 36953470...5ebf1ea）、manifest（SHA-256 99dac30f...ad0f19）与 docs/profiles/a17_t1057_verified.md 文首 Erratum 固定公开证书摘要与 verifier digest 语义。a17_t1057_verified.json 的规范 Git blob 为 41,548 bytes / SHA-256 5929894132e02a8fb44025e5e393bfb6af92b1b884033cce0d3bceb499e87193；旧自报 42,400 / e815df87... 只是 Windows core.autocrlf 检出 CRLF 字节，不是内容漂移。profile 不再保留旧 fingerprint-label/handoff-hash discrepancy blocker。
 6. 外部工具只读复核：契约盘点记录 /usr/bin/openssl 1.1.1、/bin/mktemp coreutils 8.28、/usr/bin/unzip 6.00、zip 3.0、Java 1.8.0_362、bash/perl/file/ldd 版本；仍须在新 job 运行时复核路径、权限与真实执行结果。
 
 ## 226 待执行步骤
@@ -40,7 +40,7 @@
 
 - 仅复制受控 key_prefix 的 .pk8 与 .x509.pem 到 fresh job/private/overlay；overlay 0700、文件 0600、O_EXCL，拒绝源重叠/symlink。
 - 固定无 shell OpenSSL argv：pkey -inform DER -in <pk8> -pubout -outform DER；x509 -in <cert> -pubkey -noout；pkey -pubin -inform PEM -outform DER；x509 -in <cert> -outform DER。
-- 只比较公开公钥 DER，按 profile 算法计算公开证书指纹：A16 x509_der_sha256；A17 显式 x509_der_sha1（40-hex）；A17 另比对公开 SPKI DER SHA-256 cdc3a3fa...4f52b5af。不得 hash/保存/打印私钥内容。
+- 只比较公开公钥 DER。A16/A17 主指纹均为完整 64-hex X.509 DER SHA-256，显式 algorithm=x509_der_sha256：A16 c8be8fc1c5e1503fcd28306d21f7f1ff6e4ae4f27b35af2d098fb0cbe870d025，A17 0ec634d05b04ac103e1b7b13513c4949408f4b2fb669a1297a8ff90b1084e614。另独立核验真实 40-hex X.509 DER SHA-1：A16 6ef5a4717a684ce36b13fd46e0422b3f82ea813d，A17 bb098cb8050307eabb51b0557f4ccd22f80453bc；并独立核验公开 SPKI DER SHA-256：A16 1ae8707acfa9eb277b9c20cdabd3b1937fce5dce3084e8d4c24779db5b301fab，A17 cdc3a3fa84e8f8b559dc2ea66bccc2c7855ef3e922cf1f29d528dae94f52b5af。不得 hash/保存/打印私钥内容。
 - pairing MATCH 且公开指纹（及声明 SPKI）匹配才返回；失败立即清理 overlay；成功、超时、异常、validator 失败均由 finally 清理并复核 KEY_REMAINING=0、源 key 不变。
 
 ### 4. RealRunnerAdapter（仅 Linux）
@@ -57,10 +57,10 @@
 - 结构：ZIP 普通文件、无 symlink/重复/危险路径、解压上限、CRC、六个标准 AB 成员。metadata 检查 AB、T1057/SDK37/Android17/user/release-keys/build 字段；upgrade 需 pre build/incremental。
 - A17 downgrade_wipe 结构门禁：pre-build V02→post-build V01 的对应包，metadata ota-downgrade=yes、ota-wipe=yes，payload_properties POWERWASH=1。downgrade_keep：ota-downgrade=yes、ota-wipe 不存在、POWERWASH 不存在；不把 -o 硬解释成显式 keep 标志。
 - payload_properties 需正整数 FILE_SIZE/METADATA_SIZE 与 FILE_HASH/METADATA_HASH；payload/metadata/care_map 非空。
-- embedded otacert 经 OpenSSL 转 DER 后按 profile 算法计算：A16 64-hex SHA-256；A17 40-hex x509_der_sha1；保留算法标签与公开 SPKI 记录。注意 M0/M3 字段名仍写 embedded_otacert_sha256，但 A17 值为 40-hex；profile 依此前已审 SHA-1/SPKI 建模为 x509_der_sha1，226 需用真实公开证书复核实际 SHA-256/SHA-1 命令输出并记录该标签差异。
+- embedded otacert 经 OpenSSL 转 DER 后分别计算三类公开摘要：主 X.509 SHA-256（A16/A17 均完整 64-hex、algorithm=x509_der_sha256）、独立 X.509 DER SHA-1（A16 6ef5a471...42b3f82ea813d、A17 bb098cb8...b0557f4ccd22f80453bc）与公开 SPKI DER SHA-256（A16 1ae8707a...b5b301fab、A17 cdc3a3fa...4f52b5af）。M0/M3 字段名 embedded_otacert_sha256 与 A16/A17 完整 64-hex 主值相符；不存在把 40-hex 误称 SHA-256 的标签差异，Item58 erratum 已澄清。
 - verifier provisioning：从只读 split_build_otatools.zip（观察 SHA-256 fcab5332...40c1d、744,032,684 bytes）的 bin/check_ota_package_signature，或显式授权只读路径，复制到 fresh job/verifier；先校验源归档哈希/大小、精确单一条目/普通非加密成员、二进制大小 24,719,502、SHA-256 91a3b81abfe2702d9a938613d833fdbb7caadcaf4b3b0c039653e1d391b8d893 及 ELF64 little-endian x86-64；失败原子清理并 fail-closed。
 - 固定 argv 仅三个位置参数：{job_root}/verifier/check_ota_package_signature <public_certificate_path> <ota_archive_path>。cwd=fresh job_root；HOME/TMPDIR/TEMP/TMP/XDG_CACHE_HOME 指向 job 内目录，PYTHONDONTWRITEBYTECODE=1，PATH 首位 {job_root}/toolchain/out/host/linux-x86/bin；禁止 flags。
-- 成功必须 rc=0，且 stdout 行逐行 fullmatch ^Whole package signature VERIFIED$ 与 ^Payload signatures VERIFIED$；可选 ^Digest: ([0-9a-f]{64})$ 提取为 signed_data_sha256_digest。存储 rc、markers、digest 与 stdout/stderr/archive/cert/binary 哈希，不存 stdout/stderr 原文。结构和签名独立建模，未配置 verifier 为 blocked。
+- 成功必须 rc=0，且 stdout 行逐行 fullmatch ^Whole package signature VERIFIED$ 与 ^Payload signatures VERIFIED$；可选 ^Digest: ([0-9a-f]{64})$ 提取为 signed_data_sha256_digest。该 Digest 是归档 Signed data 字节区的 SHA-256，不是证书或 SPKI 指纹：full 44f8d1ea...fec0307d、diff ac82cc8b...3098c5e1b、wipe 3b885c1e...47ac05eeb、keep e9010eb3...fe53b8922b。存储 rc、markers、digest 与 stdout/stderr/archive/cert/binary 哈希，不存 stdout/stderr 原文。结构和签名独立建模，未配置 verifier 为 blocked。
 - finally 清理 verifier 与 verifier 创建的 home/tmp/cache；JobStore transient 也包含 verifier。
 - 正式 RealPackageExecutor 使用 EvidenceRecordingRealOtaValidator：结构/签名报告自动写入 jobs/<job-id>/evidence/real-ota-validation.json；A16 verified profile 自动使用 M0 盘点的共享 verifier 契约，A17 使用 profile 内嵌契约。
 
@@ -74,8 +74,8 @@
 
 - profile strict v2：A17 c884a7d 四类 verified evidence、immutable evidence roots、supporting tool 指纹、signature verifier 契约；A16 降级 blocked；未 verified 拒绝。
 - fixed planner/JobEngine：A17 四类 argv、wipe destructive+token、keep -o 非 destructive；A16 降级 OPERATION_BLOCKED/5；假/真实适配器合成的成功、失败、超时/取消与清理。
-- RealToolchainImporter、RealKeyInjector（SHA-256/SHA-1/SPKI）、RealRunnerAdapter（from_verified_profile、四类 allowlist）、HeartbeatWriter/强杀恢复与 CAS 清理。
+- RealToolchainImporter、RealKeyInjector（主完整 X.509 SHA-256、独立 DER SHA-1、SPKI DER SHA-256）、RealRunnerAdapter（from_verified_profile、四类 allowlist）、HeartbeatWriter/强杀恢复与 CAS 清理。
 - RealOtaValidator：四类合成 A17 结构/元数据/指纹；wipe/keep 错配 metadata 或 POWERWASH fail-closed；未配置 verifier blocked。
-- JobPrivateSignatureVerifierProvisioner/ContractSignatureVerifier：合成 ELF/源 ZIP 的哈希/大小/条目/类型校验、显式只读 binary 复制、非 fresh 目录拒绝、固定 argv/cwd/env、精确 marker、Digest、失败清理、无输出原文。
+- JobPrivateSignatureVerifierProvisioner/ContractSignatureVerifier：合成 ELF/源 ZIP 的哈希/大小/条目/类型校验、显式只读 binary 复制、非 fresh 目录拒绝、固定 argv/cwd/env、精确 marker、signed-data Digest、失败清理、无输出原文。
 - 合成 A17 M3 集成：RealToolchainImporter + RealKeyInjector + RealRunnerAdapter + ContractSignatureVerifier(fake command runner) + RealOtaValidator + JobEngine 四类本地 full/upgrade/wipe/keep SUCCEEDED 并清理；未执行真实工具或 226。
 - 正式 package run CLI：四类真实 adapter 合成执行、validation evidence/provenance、stdout JSON/stderr human summary、token/key 不泄密；未 verified 4、A16 downgrade 5、缺/旧 output_dir 5、jobs 路径越界 15、wipe 错/缺 token 7/15、keep 不接受 wipe stdin 2、bad timeout 2、runner failure 8、timeout 9、pre-cancel 10 与 finally cleanup。

@@ -30,6 +30,7 @@ class RealKeyInjector:
         expected_certificate_fingerprint: str,
         certificate_service: OpenSSLCertificateService,
         expected_certificate_fingerprint_algorithm: str | None = None,
+        expected_certificate_der_sha1: str | None = None,
         expected_public_key_spki_sha256: str | None = None,
     ) -> None:
         if KEY_PREFIX_RE.fullmatch(key_prefix) is None or ".." in key_prefix:
@@ -44,7 +45,16 @@ class RealKeyInjector:
         )
         self._record_fingerprint_algorithm = (
             expected_certificate_fingerprint_algorithm is not None
+            or expected_certificate_der_sha1 is not None
             or expected_public_key_spki_sha256 is not None
+        )
+        self.expected_certificate_der_sha1 = (
+            normalize_profile_certificate_fingerprint(
+                expected_certificate_der_sha1,
+                "x509_der_sha1",
+            )[0]
+            if expected_certificate_der_sha1 is not None
+            else None
         )
         self.expected_public_key_spki_sha256 = (
             normalize_certificate_fingerprint(expected_public_key_spki_sha256)
@@ -127,6 +137,7 @@ class RealKeyInjector:
                 destination_certificate,
                 expected_certificate_fingerprint=self.expected_certificate_fingerprint,
                 expected_certificate_fingerprint_algorithm=self.expected_certificate_fingerprint_algorithm,
+                expected_certificate_der_sha1=self.expected_certificate_der_sha1,
                 expected_public_key_spki_sha256=self.expected_public_key_spki_sha256,
             )
             if not pairing.match:
@@ -151,6 +162,9 @@ class RealKeyInjector:
                 self.expected_certificate_fingerprint_algorithm
                 if self._record_fingerprint_algorithm
                 else None
+            ),
+            certificate_der_sha1=(
+                pairing.certificate_sha1 if self.expected_certificate_der_sha1 is not None else None
             ),
             public_key_spki_sha256=(
                 pairing.public_key_spki_sha256 if self.expected_public_key_spki_sha256 is not None else None

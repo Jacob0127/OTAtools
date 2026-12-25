@@ -23,6 +23,7 @@ class KeyInjectionResult:
     certificate_fingerprint: str
     injected_names: tuple[str, ...]
     certificate_fingerprint_algorithm: str | None = None
+    certificate_der_sha1: str | None = None
     public_key_spki_sha256: str | None = None
 
     def to_manifest_dict(self) -> dict[str, Any]:
@@ -31,6 +32,8 @@ class KeyInjectionResult:
         }
         if self.certificate_fingerprint_algorithm is not None:
             result["certificate_fingerprint_algorithm"] = self.certificate_fingerprint_algorithm
+        if self.certificate_der_sha1 is not None:
+            result["certificate_der_sha1"] = self.certificate_der_sha1
         if self.public_key_spki_sha256 is not None:
             result["public_key_spki_sha256"] = self.public_key_spki_sha256
         return result

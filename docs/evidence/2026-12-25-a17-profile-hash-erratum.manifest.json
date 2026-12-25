@@ -1,0 +1,48 @@
+{
+  "schema": "otatool.a17-profile-hash-erratum-manifest.v1",
+  "generated_on": "2026-12-25",
+  "base_tip": "492ddf1cb68367883fb13fc671fbbfd479fee547",
+  "erratum": "docs/evidence/2026-12-25-a17-profile-hash-erratum.md",
+  "changed_files": {
+    "erratum_md": {
+      "path": "docs/evidence/2026-12-25-a17-profile-hash-erratum.md",
+      "worktree_bytes": 11726,
+      "worktree_sha256": "36953470234c4c9824f7f3fb27126c37eac5edd2e5a8b195455f77add5ebf1ea",
+      "git_blob": "ce76da9f99b561e6dd7fe681ad0defd54cad998e"
+    },
+    "profile_md": {
+      "path": "docs/profiles/a17_t1057_verified.md",
+      "worktree_bytes": 9793,
+      "worktree_sha256": "8d07997413145d5a23beaf6cebd40055235c7972d5de095d233aaeb9e84565f8",
+      "git_blob": "1bd99b80d53617722c2af7df4d782b0832eec789",
+      "change": "append visible erratum note; original self-reported hash statement retained"
+    }
+  },
+  "unchanged_files": {
+    "profile_json": {
+      "path": "docs/profiles/a17_t1057_verified.json",
+      "c884_blob": "1eb38cf06564c6105cb621a640c7e673da3dddef",
+      "base_492d_blob": "1eb38cf06564c6105cb621a640c7e673da3dddef",
+      "git_blob_bytes": 41548,
+      "git_blob_sha256": "5929894132e02a8fb44025e5e393bfb6af92b1b884033cce0d3bceb499e87193",
+      "windows_checkout_bytes": 42400,
+      "windows_checkout_sha256": "e815df8710978d79ed442fdbe2772e89087a97594bd502d8a81c8b8c187b26eb",
+      "windows_checkout_crlf_lines": 852,
+      "normalization_note": "LF normalization of the 852 CRLF lines equals the c884 Git blob byte-for-byte"
+    },
+    "signature_contract_json": {
+      "path": "docs/profiles/a17_ota_signature_verification_contract.json",
+      "git_blob": "355a17e8b6331da2c93bab371040a9ec18f22adc",
+      "git_blob_bytes": 15092,
+      "git_blob_sha256": "85602af176b0997bd0ab02b090201e1e10489c3142177ca225a9907f6410aa4d"
+    }
+  },
+  "fingerprint_review": {
+    "requested_x509_der_sha1_rename_applied": false,
+    "reason": "226 OpenSSL evidence shows historical A17/A16 public fingerprints are 64-hex X.509 SHA-256 fingerprints; independent DER SHA-1 values differ",
+    "a17_x509_sha256_fingerprint": "0E:C6:34:D0:5B:04:AC:10:3E:1B:7B:13:51:3C:49:49:40:8F:4B:2F:B6:69:A1:29:7A:8F:F9:0B:10:84:E6:14",
+    "a17_x509_der_sha1": "bb098cb8050307eabb51b0557f4ccd22f80453bc",
+    "a17_spki_sha256": "cdc3a3fa84e8f8b559dc2ea66bccc2c7855ef3e922cf1f29d528dae94f52b5af",
+    "verifier_digest_semantics_confirmed": "SHA-256 of each archive's leading Signed data length bytes; not a certificate or SPKI digest"
+  }
+}

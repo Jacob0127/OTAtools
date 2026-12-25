@@ -22,12 +22,17 @@ from otatool.real_ota import (
 
 
 class FakeCertificateService:
+    SPKI_DER = b"SYNTHETIC-SPKI-DER"
+
     def certificate_fingerprint(self, certificate, *, algorithm="x509_der_sha256"):
         if algorithm == "x509_der_sha1":
             return hashlib.sha1(certificate).hexdigest()
         if algorithm != "x509_der_sha256":
             raise ValueError("unsupported certificate fingerprint algorithm")
         return hashlib.sha256(certificate).hexdigest()
+
+    def certificate_spki_sha256(self, certificate):
+        return hashlib.sha256(self.SPKI_DER).hexdigest()
 
 
 class FakeSignatureVerifier:
@@ -129,11 +134,15 @@ class RealOtaValidatorTests(unittest.TestCase):
         self.assertEqual(context.exception.code, "EXTERNAL_VERIFIER_UNAVAILABLE")
         self.assertTrue(context.exception.details["evidence"]["structure_valid"])
 
-    def test_a17_sha1_otacert_and_metadata_are_checked_without_claiming_signature(self) -> None:
+    def test_a17_sha256_der_sha1_spki_and_metadata_are_checked_without_claiming_signature(self) -> None:
+        expected_sha256 = hashlib.sha256(self.cert_bytes).hexdigest()
         expected_sha1 = hashlib.sha1(self.cert_bytes).hexdigest()
+        expected_spki = hashlib.sha256(FakeCertificateService.SPKI_DER).hexdigest()
         validator = RealOtaValidator(
-            expected_otacert_fingerprint=expected_sha1,
-            expected_otacert_fingerprint_algorithm="x509_der_sha1",
+            expected_otacert_fingerprint=expected_sha256,
+            expected_otacert_fingerprint_algorithm="x509_der_sha256",
+            expected_otacert_der_sha1=expected_sha1,
+            expected_public_key_spki_sha256=expected_spki,
             expected_device="T1057",
             expected_sdk_level=37,
             expected_android_release=17,
@@ -180,7 +189,11 @@ class RealOtaValidatorTests(unittest.TestCase):
                 self.assertFalse(report.signature_verified)
                 self.assertFalse(report.real_ota_validated)
                 self.assertEqual(report.signature_verification_status, "blocked")
-                self.assertEqual(report.evidence["otacert_fingerprint_algorithm"], "x509_der_sha1")
+                self.assertEqual(report.evidence["otacert_fingerprint_algorithm"], "x509_der_sha256")
+                self.assertEqual(report.evidence["embedded_otacert_sha256"], expected_sha256)
+                self.assertEqual(report.evidence["expected_otacert_sha256"], expected_sha256)
+                self.assertEqual(report.evidence["embedded_otacert_der_sha1"], expected_sha1)
+                self.assertEqual(report.evidence["embedded_otacert_spki_sha256"], expected_spki)
                 self.assertEqual(report.evidence["embedded_otacert_sha1"], expected_sha1)
                 self.assertEqual(report.evidence["expected_otacert_sha1"], expected_sha1)
                 self.assertEqual(report.evidence["metadata"]["pre-device"], "T1057")
@@ -194,11 +207,47 @@ class RealOtaValidatorTests(unittest.TestCase):
                         self.assertNotIn("ota-wipe", report.evidence["metadata"])
                         self.assertNotIn("POWERWASH", report.evidence["payload_properties"])
 
+    def test_der_sha1_and_spki_mismatches_fail_closed_distinctly(self) -> None:
+        staged = self.staging / "a17-mismatch.zip"
+        create_synthetic_ab_ota_zip(
+            staged,
+            "full",
+            certificate_bytes=self.cert_bytes,
+            metadata_overrides={
+                "pre-device": "T1057",
+                "post-sdk-level": "37",
+                "post-build": "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261205:user/release-keys",
+            },
+        )
+        expected_sha256 = hashlib.sha256(self.cert_bytes).hexdigest()
+        expected_sha1 = hashlib.sha1(self.cert_bytes).hexdigest()
+        common = {
+            "expected_otacert_fingerprint": expected_sha256,
+            "expected_otacert_fingerprint_algorithm": "x509_der_sha256",
+            "expected_device": "T1057",
+            "expected_sdk_level": 37,
+            "expected_android_release": 17,
+            "expected_build_type": "user",
+            "certificate_service": FakeCertificateService(),
+        }
+        with self.assertRaises(ArtifactValidationError) as context:
+            RealOtaValidator(**common, expected_otacert_der_sha1="0" * 40).validate(staged, Operation.FULL)
+        self.assertEqual(context.exception.details["reason"], "OTA_OTACERT_DER_SHA1_MISMATCH")
+        with self.assertRaises(ArtifactValidationError) as context:
+            RealOtaValidator(
+                **common,
+                expected_otacert_der_sha1=expected_sha1,
+                expected_public_key_spki_sha256="0" * 64,
+            ).validate(staged, Operation.FULL)
+        self.assertEqual(context.exception.details["reason"], "OTA_OTACERT_SPKI_MISMATCH")
+
     def test_downgrade_wipe_and_keep_semantics_fail_closed_on_wrong_metadata(self) -> None:
+        expected_sha256 = hashlib.sha256(self.cert_bytes).hexdigest()
         expected_sha1 = hashlib.sha1(self.cert_bytes).hexdigest()
         validator = RealOtaValidator(
-            expected_otacert_fingerprint=expected_sha1,
-            expected_otacert_fingerprint_algorithm="x509_der_sha1",
+            expected_otacert_fingerprint=expected_sha256,
+            expected_otacert_fingerprint_algorithm="x509_der_sha256",
+            expected_otacert_der_sha1=expected_sha1,
             expected_device="T1057",
             expected_sdk_level=37,
             expected_android_release=17,

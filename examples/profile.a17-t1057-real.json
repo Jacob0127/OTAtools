@@ -18,8 +18,9 @@
     "downgrade_keep"
   ],
   "verified": true,
-  "signing_certificate_fingerprint": "0ec634d05b04ac103e1b7b13513c4949408f4b2f",
-  "signing_certificate_fingerprint_algorithm": "x509_der_sha1",
+  "signing_certificate_fingerprint": "0ec634d05b04ac103e1b7b13513c4949408f4b2fb669a1297a8ff90b1084e614",
+  "signing_certificate_fingerprint_algorithm": "x509_der_sha256",
+  "signing_certificate_der_sha1": "bb098cb8050307eabb51b0557f4ccd22f80453bc",
   "signing_public_key_spki_sha256": "cdc3a3fa84e8f8b559dc2ea66bccc2c7855ef3e922cf1f29d528dae94f52b5af",
   "blocked_operations": {},
   "project_facts": {
@@ -68,13 +69,15 @@
   },
   "evidence": {
     "branch": "work/ota-m0-real-chain",
-    "commit": "c884a7dbbe9cc31dc9d6256672ced0870278a6fc",
+    "commit": "7b861f7a526e3c4d338906ec9be5632c5b1705b7",
     "document": "docs/profiles/a17_t1057_verified.json",
     "supporting_documents": [
       "docs/profiles/a17_t1057_verified.md",
       "docs/evidence/2026-12-25-a17-t1057-real-chain.md",
       "docs/evidence/2026-12-25-a17-t1057-downgrade.md",
       "docs/evidence/2026-12-25-m3-signature-verifier-and-python-inventory.md",
+      "docs/evidence/2026-12-25-a17-profile-hash-erratum.md",
+      "docs/evidence/2026-12-25-a17-profile-hash-erratum.manifest.json",
       "docs/profiles/a17_ota_signature_verification_contract.json"
     ],
     "handoff_json_sha256": "5929894132e02a8fb44025e5e393bfb6af92b1b884033cce0d3bceb499e87193",
@@ -181,8 +184,6 @@
       "REFERENCE_DIFF_BYTES_DIFFER: generated A17 upgrade_delta SHA-256 differs from the read-only reference update_T1057_V01toV02.zip; no byte-equality claim is made.",
       "PYTHON_311_RUNTIME_UNAVAILABLE: targeted 226 inventory found only Python 3.6.9; deploying or providing an approved Python 3.11+ interpreter remains a blocker and does not relax the 3.11+ requirement.",
       "SIGNATURE_VERIFIER_CONTEXT_RETROACTIVE: historical raw verifier logs did not capture complete cwd/env; the signature contract records future-run context separately.",
-      "CERT_FINGERPRINT_LABEL_DISCREPANCY: updated M0/M3 fields label embedded otacert as SHA-256 but the A17 public value is 40-hex; profile pins explicit x509_der_sha1 and separate SPKI SHA-256, and 226 must verify the actual public digest output.",
-      "M0_PROFILE_HANDOFF_HASH_DISCREPANCY: M0 markdown reports 42,400 bytes/SHA e815df87 for a17_t1057_verified.json but the actual c884a7d Git blob is 41,548 bytes/SHA 59298941; schema evidence pins the actual consumed Git blob hash.",
       "AVB_DEVICE_TRUST_CHAIN_UNVERIFIED: embedded image AVB keys are a separate signing domain and device trust-chain acceptance was not tested."
     ]
   },

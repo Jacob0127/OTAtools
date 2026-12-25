@@ -172,6 +172,7 @@ class A17M3SyntheticIntegrationTests(unittest.TestCase):
         self.cert_bytes = b"SYNTHETIC-A17-X509-DER-BYTES\n"
         self.private_bytes = b"SYNTHETIC-A17-PRIVATE-KEY-MUST-NEVER-LEAK\n"
         self.spki_der = b"SYNTHETIC-A17-SPKI-DER-BYTES"
+        self.expected_sha256 = hashlib.sha256(self.cert_bytes).hexdigest()
         self.expected_sha1 = hashlib.sha1(self.cert_bytes).hexdigest()
         self.expected_spki = hashlib.sha256(self.spki_der).hexdigest()
 
@@ -223,8 +224,9 @@ class A17M3SyntheticIntegrationTests(unittest.TestCase):
             "min_free_bytes": None,
             "supported_operations": ["full", "upgrade_delta", "downgrade_wipe", "downgrade_keep"],
             "verified": True,
-            "signing_certificate_fingerprint": self.expected_sha1,
-            "signing_certificate_fingerprint_algorithm": "x509_der_sha1",
+            "signing_certificate_fingerprint": self.expected_sha256,
+            "signing_certificate_fingerprint_algorithm": "x509_der_sha256",
+            "signing_certificate_der_sha1": self.expected_sha1,
             "signing_public_key_spki_sha256": self.expected_spki,
             "blocked_operations": {},
             "project_facts": {
@@ -375,7 +377,7 @@ class A17M3SyntheticIntegrationTests(unittest.TestCase):
                 self.assertEqual(manifest.exit_code, ExitCode.SUCCESS)
                 self.assertEqual(manifest.operation, operation)
                 self.assertEqual(manifest.profile_id, "a17-m3-local-synthetic")
-                self.assertEqual(manifest.signing_certificate_fingerprint, self.expected_sha1)
+                self.assertEqual(manifest.signing_certificate_fingerprint, self.expected_sha256)
                 self.assertEqual(manifest.confirmation["required"], operation is Operation.DOWNGRADE_WIPE)
                 self.assertEqual(len(self.inner.specs), before_specs + 1)
                 spec = self.inner.specs[-1]
@@ -395,9 +397,10 @@ class A17M3SyntheticIntegrationTests(unittest.TestCase):
                 final = self.fresh_out / expected_names[operation]
                 self.assertTrue(final.is_file())
                 manifest_data = json.loads((job_dir / "manifest.json").read_text(encoding="utf-8"))
-                self.assertEqual(manifest_data["signing_certificate_fingerprint"], self.expected_sha1)
+                self.assertEqual(manifest_data["signing_certificate_fingerprint"], self.expected_sha256)
                 key_record = manifest_data["runtime"]["key_injection"]
-                self.assertEqual(key_record["certificate_fingerprint_algorithm"], "x509_der_sha1")
+                self.assertEqual(key_record["certificate_fingerprint_algorithm"], "x509_der_sha256")
+                self.assertEqual(key_record["certificate_der_sha1"], self.expected_sha1)
                 self.assertEqual(key_record["public_key_spki_sha256"], self.expected_spki)
                 for transient in (
                     "toolchain", "private", "work", "staging", "verifier", "bin", "home", "tmp", "cache", "heartbeat.json",
@@ -430,6 +433,10 @@ class A17M3SyntheticIntegrationTests(unittest.TestCase):
                     validation["report"]["evidence"]["signature"]["signed_data_sha256_digest"],
                     SYNTHETIC_VERIFIER_DIGEST,
                 )
+                report_evidence = validation["report"]["evidence"]
+                self.assertEqual(report_evidence["embedded_otacert_sha256"], self.expected_sha256)
+                self.assertEqual(report_evidence["embedded_otacert_der_sha1"], self.expected_sha1)
+                self.assertEqual(report_evidence["embedded_otacert_spki_sha256"], self.expected_spki)
 
     def test_product_executor_reports_real_adapter_provenance(self) -> None:
         provenance = self.executor.provenance_summary()

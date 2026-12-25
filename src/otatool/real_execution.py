@@ -276,6 +276,7 @@ class RealPackageExecutor:
             key_prefix=profile.toolchain.key_prefix,
             expected_certificate_fingerprint=str(profile.signing_certificate_fingerprint),
             expected_certificate_fingerprint_algorithm=profile.signing_certificate_fingerprint_algorithm,
+            expected_certificate_der_sha1=profile.signing_certificate_der_sha1,
             expected_public_key_spki_sha256=profile.signing_public_key_spki_sha256,
             certificate_service=openssl,
         )
@@ -293,6 +294,8 @@ class RealPackageExecutor:
         real_validator = RealOtaValidator(
             expected_otacert_fingerprint=str(profile.signing_certificate_fingerprint),
             expected_otacert_fingerprint_algorithm=profile.signing_certificate_fingerprint_algorithm,
+            expected_otacert_der_sha1=profile.signing_certificate_der_sha1,
+            expected_public_key_spki_sha256=profile.signing_public_key_spki_sha256,
             expected_device=facts.get("target_product", "T817"),
             expected_sdk_level=int(facts.get("sdk", "36")),
             expected_android_release=profile.android_major,
