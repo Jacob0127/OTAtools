@@ -232,3 +232,144 @@ orca host name --environment 226；均无远端 cwd、无远端写入。
   jzhk_current_env、jzhk_product_info、jzhk/mk 目标配置、mk 中相关字段与
   release/OTAtools 目录项。仅只读文本和目录元数据；未读 key 内容，未哈希 5–6 GB PAC。
 - 上述历史只读检查均没有在 Z: 或 SPRD 源树创建、修改、重命名或删除文件。
+
+## 10. 16:07–16:27 追加复核：名为 226 的 environment 报告为 androidserver
+
+本节是新的实测结果，覆盖第 1 节对“保存的 226 配对环境”的身份解释。
+
+### 10.1 结论与立即停止
+
+负责人在本时段恢复了名为 `226` 的 Orca environment。`orca status --environment 226 --json`
+实测返回 `runtime.reachable=true`、`connectionState=connected`、`runtimeId=8605f03a-33c7-43d7-9334-04daf03be44d`、
+`appVersion=1.4.322`。但随后只读身份查询
+`orca host name --environment 226 --json` 返回：
+
+```json
+"machineName": "androidserver",
+"platform": "linux"
+```
+
+`androidserver` 是任务绝对边界永久禁止检查、连接、登录、探测的主机。发现该身份后，worker
+立即停止所有 `--environment 226` 调用；此后没有再向任何远端环境发命令、创建终端、读取目录或
+写入文件。此前命令并不知道该名称错配，均试图按负责人说明操作名为 226 的环境；下表完整保留
+这些调用，不能将其改写成“已验证 226”。
+
+本地 `orca host list --json` 同时列出两个不同对象：一个名为 `androidserver` 的 SSH 目标
+（`connected=false`）、一个名为 `226` 的 SSH 目标
+（`selector=--host ssh:ssh-1798165043390-8f70hy`、`connected=true`），以及一个名为 `226` 的
+已配对 environment（`platform=linux`）。`orca host name` 证明后者由名为 `androidserver` 的
+runtime 作答；仅凭保存名称不能把它等同于真实主机 226。本文不推断这个错配是怎样形成的，
+也不探测任何候选主机来消除歧义。
+
+因此本时段对**真实 226** 得到的是带身份冲突的阻塞，而不是可用执行通道：真实 226 的 hostname、
+OS、内核、CPU、内存、磁盘、权限、工具链、profile、OTAtools、PAC 与 release key 仍全部
+**未核实**。没有创建远端终端，也没有运行任何远端 shell 命令。
+
+### 10.2 远端控制面调用台账（均未形成文件系统写入）
+
+下表所有命令的本地 cwd 都是独立 worktree
+`C:\Users\admin38\orca\workspaces\OTAtool\ota-m0-real-chain`。命令实际发往的是报告
+`machineName=androidserver` 的 Orca runtime；在身份未曝光前误按 environment 名称 226
+发起。它们只有控制面元数据/路径存在性查询和失败的注册请求，没有远程 shell cwd。
+
+| 命令（省略重复包装后的核心 argv） | 退出码 | 实测结果 | 远端写入 |
+|---|---:|---|---:|
+| `orca status --environment 226 --json` | 0 | reachable=true；connectionState=connected；runtimeId=8605f03a-33c7-43d7-9334-04daf03be44d；appVersion=1.4.322；出现大量 capability 名称，仅证明 runtime API 可达。 | 0 |
+| `orca project list --environment 226 --json` | 0 | `projects=[]`。 | 0 |
+| `orca worktree list --environment 226 --json`、`orca worktree ps --environment 226 --json` | 0 | 均为空；后者 totalCount=0。 | 0 |
+| `orca terminal list --environment 226 --json` | 0 | `terminals=[]`，totalCount=0。 | 0 |
+| `orca terminal create --environment 226 --worktree path:/work1/xiaowei --title m0-readonly --command "cd /work1/xiaowei && printf 'M0_READY\\n'" --json` | 1 | selector_not_found；未分配终端，--command 没有执行。 | 0 |
+| `orca terminal create --environment 226 --title m0-readonly --command "cd /work1/xiaowei && printf 'M0_READY\\n'" --json` | 1 | invalid_argument；客户端要求远端 `--worktree`，未分配终端，--command 没有执行。 | 0 |
+| `orca repo add --environment 226 --path /work1/xiaowei --kind folder --json` | 1 | runtime_error: Folder does not exist: /work1/xiaowei。 | 0（失败前未注册） |
+| 同上，`--path /work1/xiaowei/OTAtools`、`/work1/xiaowei/4_sprd17`、`/work1/xiaowei/1_sprd16`、`/work1/xiaowei/ota_jobs`、`/work1/xiaowei/OTAtools/A17_otatools`、`/work1/xiaowei/4_sprd17/jzhk`、`/work1/xiaowei/4_sprd17/` | 1（各次） | 均报 Folder does not exist；错误发生在注册前，没有为这些路径创建项目。该结果只能说明该 runtime 的命名空间/权限下不可见，不能证明真实 226 无此目录。 | 0（失败前未注册） |
+| `orca project setup-existing-folder --environment 226 --project ota-m0-readonly-226 --host ssh:ssh-1798165043390-8f70hy --path /work1/xiaowei --kind folder --display-name 'xiaowei (226 readonly)' --json` | 1 | runtime_error: This Orca server can't add projects on its SSH hosts。 | 0（失败前未注册） |
+| `orca project setup-create --environment 226 --project folder:work1-xiaowei-readonly --host runtime:d0120b40-c1d5-4553-b444-15e9d976b855 --path /work1/xiaowei --kind folder --display-name 'xiaowei readonly' --state ready --method imported-existing-folder --json` | 1 | runtime_error: Project not found: folder:work1-xiaowei-readonly。 | 0（失败前未注册） |
+| `orca host name --environment 226 --json` | 0 | `machineName=androidserver`、`platform=linux`、同一 runtimeId；这是停止继续使用该 environment 的判定证据。 | 0 |
+
+列表查询与所有失败注册请求共同表明：本时段没有在名为 `226` 的 environment 上成功登记项目、
+工作区或终端。没有执行 `repo add` 成功分支、没有创建目录或文件、没有发送到远端 shell。
+`/work1/xiaowei/` 不是用于证明“真实 226 缺少目录”的证据，因为回答该查询的 runtime 身份
+不是已确认的 226。
+
+### 10.3 仅在本地 Orca 控制面执行的辅助查询
+
+以下命令没有 `--environment 226`，未联系远端：
+
+- `orca host list --json`：只读本地已保存目标，显示上述 SSH 目标和 environment 列表。
+- `orca status --json`：本地 runtime `06ff5579-1826-4aae-a933-06a1631dd785` 为 ready；与远端
+  runtimeId 不同。
+- `orca environment show --environment 226 --json`、`orca environment list --json`：只读本地
+  保存的配对元数据（id、name、SSH tunnel 端口、runtimeId、平台），不代表在目标主机执行。
+- `orca project list --json`、`orca project setups --json`、`orca repo list --json`：只读本地
+  已登记项目；未编辑或切换任何项目。
+- `orca project setup-existing-folder --project ota-m0-readonly-226 --host ssh:ssh-1798165043390-8f70hy --path /work1/xiaowei --kind folder --display-name 'xiaowei (226 readonly)' --json`：退出 1；本地 Orca
+  明确拒绝 “This Orca server can't add projects on its SSH hosts”，没有创建项目或终端。
+- `orca project setup-create --project ota-m0-readonly-226 --host ssh:ssh-1798165043390-8f70hy --path /work1/xiaowei --kind folder --display-name 'xiaowei (226 readonly)' --state ready --method imported-existing-folder --json`：退出 1；Project not found，未创建元数据。
+- `orca terminal create --help`、`orca orchestration worker-start --help`、`orca agent-context --json`、
+  `orca --help`、`orca environment --help` 等：只读本地 CLI 帮助/schema。
+
+本机 Orca 窗口只做过本地界面观察，曾尝试关闭当前群组管理对话框；没有通过 GUI 创建项目、
+终端或发送远端命令。窗口随后观测到用户输入占用，worker 未继续界面操作。
+
+### 10.4 真实 226 仍未取得的门禁数据
+
+| 类别 | 项目 | 本时段结果 |
+|---|---|---|
+| 主机身份 | hostname、真实 machineName 与 Orca 名称一致性 | 身份冲突；真实 226 未确认 |
+| 主机资源 | OS/发行版/内核/架构、当前用户/uid/gid/groups/umask、CPU、内存、`/work1/xiaowei` 挂载、容量、inode、选项、`test -w` / `test -wx` | 未核实；无远端 shell |
+| 工具链 | bash/make/python3/venv/pip/unzip/zip/perl/java/javac/openssl/sha256sum/ldd/file/git/bc/awk/sed/grep/xargs/timeout/flock/realpath 实际路径与版本 | 未核实 |
+| 工具二进制 | 真实 Linux ELF/Bash/Python 类型、执行位、动态库缺失 | 未核实 |
+| A17 / A16_kubi profile | Android 大版本、SoC、target/project、variant、lunch、out_dir、工具链来源/指纹 | 未核实；没有 `source envsetup/lunch` 或构建 |
+| 现成输入 | `otatools.zip` 路径/权限/size/mtime/SHA-256；PAC 与两个版本 OTA 源；release key 权限/类型/size/配对/公开指纹 | 未核实；未读取任何 key 内容 |
+| 门禁 | 是否可在 `/work1/xiaowei/ota_jobs/<run-id>/` 零污染完成一个真实整包和一个真实差分 | 未核实；未创建作业目录 |
+
+### 10.5 可交给 M1 的字段结论
+
+本次没有取得可作为真实 226 profile 实测值的字段。M1 不得把下面的空值用历史 SMB 线索、
+Orca 保存名称或错误 host 的 runtime 信息代填。可以直接消费的是阻塞状态及原因。
+
+| M1 profile 待补字段 | 本次结果/建议取值 |
+|---|---|
+| `environment.hostname` / `environment.machine_name` | 未核实；已验证的是名称 `226` 的 environment 自报 `androidserver`，故身份门禁为 mismatch |
+| `environment.runtime_reachable` | true 仅对错误的 `androidserver` runtime；不可填入真实 226 profile |
+| `environment.platform` | `linux` 仅来自错误 runtime/配对元数据；不可作为真实 226 实测 |
+| `host.os`、`host.os_version`、`host.kernel`、`host.arch` | 未核实 |
+| `host.user`、`host.uid`、`host.gid`、`host.groups`、`host.umask` | 未核实 |
+| `host.cpu_model`、`host.cpu_count`、`host.memory_bytes` | 未核实 |
+| `filesystem.mount_point`、`filesystem.source`、`filesystem.type`、`filesystem.options` | 未核实 |
+| `filesystem.size_bytes`、`filesystem.available_bytes`、`filesystem.inodes_total`、`filesystem.inodes_available` | 未核实 |
+| `filesystem.readable`、`filesystem.executable`、`filesystem.writable`、`filesystem.test_method` | 未核实；没有创建测试文件 |
+| `tools.<name>.path`、`tools.<name>.version`、`tools.<name>.available` | 未核实；没有 `command -v` 或版本命令 |
+| `otatools.root`、`otatools.zip.path`、`format`、`mode`、`elf_or_script`、`missing_libraries` | 未核实 |
+| `project.android_major`、`project.soc`、`project.target`、`project.project`、`project.build_variant`、`project.lunch`、`project.out_dir` | 未核实；历史 SMB 文本不能升级为本次实测 |
+| `toolchain.source`、`toolchain.path`、`toolchain.version`、`toolchain.sha256` | 未核实 |
+| `inputs.pac.*`、`inputs.source_a.*`、`inputs.source_b.*`、`inputs.diff_base.*`、`inputs.diff_target.*` | 未核实 |
+| `keys.release.pk8.*`、`keys.release.cert.*`、`keys.release.match`、`keys.release.subject_sha256` | 未核实；未读取、未复制、未注入 |
+| `readiness.identity_verified` | false |
+| `readiness.inputs_complete` | false（未核实） |
+| `readiness.blockers` | `["environment_name_226_reports_androidserver_identity", "no_real_226_shell_or_workspace_binding"]` |
+
+### 10.6 最小解除阻塞步骤
+
+1. 协调者必须在 Orca 中重新核对环境绑定：名为 `226` 的 environment 当前由
+   `machineName=androidserver`、runtimeId `8605f03a-33c7-43d7-9334-04daf03be44d` 回答。
+   应由 Orca 管理方把该名称重新绑定/重新配对到真实 226，并先以不执行项目写入的身份查询
+   确认目标；不要要求 worker 探测其他主机。
+2. 或者由本机 Orca 桌面端在已连接的 `ssh:ssh-1798165043390-8f70hy`（host list 显示名称
+   226、connected=true）上导入 `/work1/xiaowei` 工作区，并给 worker 一个可验证的终端/工作区
+   handle。CLI 的 `project setup-existing-folder --host ssh:...` 已实测拒绝本地 SSH host，
+   不能由当前 CLI 绕过。
+3. 只有在 runtime 自报身份与真实 226 一致、且远端 runtime 能读取
+   `/work1/xiaowei` 后才重做第 1 阶段零写入采集；随后按第 4 条门禁检查现成
+   `otatools.zip`、PAC、两个版本 OTA 源和 release key。当前 gate 未满足，不启动第二阶段。
+
+### 10.7 写入与清理结果
+
+- 真实 226：未取得 shell，未创建 `/work1/xiaowei/ota_jobs/`，远端写入 **零**。
+- 误名为 226、实报 androidserver 的 runtime：收到的均是可失败的控制面命令；`terminal create`
+  两次拒绝、`repo add` 均报路径不存在、`setup-create` 报项目不存在、SSH host 注册被拒绝，
+  没有成功分支。没有运行 shell、解压、读 key、复制 PAC、签名或构建。
+- 作业目录、staging、缓存、HOME/TMPDIR 重定向、key 临时注入：均未开始，因此没有临时注入
+  或需要删除的作业产物。
+- 本地仅向独立 worktree 的证据文档追加本审计记录，并创建本地 Git commit；不修改主工作区或
+  M1 分支。
