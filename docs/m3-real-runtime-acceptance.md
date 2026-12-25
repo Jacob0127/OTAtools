@@ -1,12 +1,12 @@
-# OTAtool M3 真实 runtime 验收清单（v6，待 226 授权执行）
+# OTAtool M3 真实 runtime 验收清单（v7，待全新 226 M3_ROOT 授权执行）
 
-状态：本清单尚未由 v6 在 226 重跑。负责人已批准并部署 standalone Python 3.11.18 到 /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3（实体 python3.11 40,999,585 bytes、SHA-256 2d40b6bb...d46c；libpython SHA-256 7350535c...0b83；ldd 无缺失、GLIBC 最高 2.17；标准库 imports 通过；runtime manifest 0600、SHA-256 e04d4e...34bd；runtime 约144 MB；证据 commit 492ddf1），Python 3.11+ 不再属于未就绪环境 blocker。v5 在 226 m3-e2e-20261225-01 运行 Linux 全套单测时 fail-closed（rc1，未启动任何真实 package run，无产物），暴露 job-private 0444/0555 工具树清理顺序缺陷与 symlink 错误码不一致。v6 已在本地修复这两项并新增回归；真实执行仍待架构师分配全新 M3_ROOT/job_root/output_dir（不得复用旧 -01）并指派 lead 在 226 先重跑 Linux 全套单测、通过后再进入真实运行。v4/v5/v6 本地验证只使用合成小型工具树、合成公开证书、合成 ELF verifier 与 ZIP、假 OpenSSL/签名 command runner、假子进程与合成 AB OTA 包；未提交真实 key、PAC、大型二进制或真实签包。v5 依据 M0 c884a7d 四类产物证据与 work/ota-m0-real-chain@7b861f7 Item58 erratum 纠正 A16/A17 证书摘要与 verifier digest 口径；v6 不改变真实证据范围，不在本地冒充重新生成真实签包。
+状态：本清单尚未由 v7 在 226 执行。负责人已批准并部署 standalone Python 3.11.18 到 /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3（实体 python3.11 40,999,585 bytes、SHA-256 2d40b6bb...d46c；libpython SHA-256 7350535c...0b83；ldd 无缺失、GLIBC 最高 2.17；标准库 imports 通过；runtime manifest 0600、SHA-256 e04d4e...34bd；runtime 约144 MB；证据 commit 492ddf1），Python 3.11+ 不再属于未就绪环境 blocker。v5 在 m3-e2e-20261225-01 Linux 单测 fail-closed；v6 在 m3-e2e-20261225-02 Linux 全套 unittest 实测 rc0（Ran 190 tests，failures/errors/skip=0），随后第一个正式 full package run 真实生成 4,032,995,401 bytes、SHA-256 adc07c3a...c9965（与 M0 full 一致），但 v6 RealOtaValidator 错把必需 metadata.pb 认定为顶层路径而返回 rc11/ARTIFACT_VALIDATION_FAILED；结构校验唯一错误为 OTA_REQUIRED_MEMBER_MISSING，签名按门禁 skipped_structure_invalid，后续 upgrade/wipe/keep 与独立 verifier 未运行。v7 已据 M3 -02 只读证据（docs/evidence/2026-12-26-m3-v7-six-member-layout.md）修复真实 A17 六成员布局、读取路径、fixture 与回归。v4/v5/v6/v7 本地验证只使用合成工具树、公开证书、ELF verifier、ZIP 与假子进程；未提交真实 key、PAC、大型二进制或真实签包。v7 真实执行仍待架构师分配全新 M3_ROOT/job_root/output_dir（不得复用 -01/-02）并指派 lead 在 226 先重跑 Linux 全套单测、通过后再顺序进入真实运行；v7 不在本地冒充重新生成真实签包。
 
 ## 进入 226 前的硬门禁
 
 1. Python 运行时已就绪：负责人批准的 /work/work1/xiaowei/ota_runtime/python-3.11/bin/python3 为 3.11.18，上述 hash/ldd/imports/manifest 已验证；正式 package run 必须由该批准 runtime 启动，doctor 仍需报告 >=3.11。不得改用 M0 系统 Python 3.6.9；实际路径/哈希以部署 manifest 复核为准。
 2. A17 M0 c884a7d 真实支持集合为 full、upgrade_delta、downgrade_wipe、downgrade_keep；A16 仍仅 full/upgrade_delta。A17 设备刷机、安装、设备端实际 wipe/keep、回滚与刷后验收均未执行；不得由包生成成功推导真机行为。
-3. 两个 A17 evidence job（a17-20261225-1921-t1057 与 a17-downgrade-20261225-200326）均不可复用或覆盖；新运行必须使用负责人指定的新授权 job/out_dir。A16 旧 job 同样不可复用。
+3. 两个 A17 M0 evidence job（a17-20261225-1921-t1057 与 a17-downgrade-20261225-200326）均不可复用或覆盖；m3-e2e-20261225-01 与 -02 整个运行根同样只读保留，不复用、不清改、不覆盖。新运行必须使用负责人指定的全新授权 job/out_dir。A16 旧 job 同样不可复用。
 4. 独立签名契约来自 docs/profiles/a17_ota_signature_verification_contract.json（SHA-256 85602af176b0997bd0ab02b090201e1e10489c3142177ca225a9907f6410aa4d）及脱敏盘点说明。真实 verifier 执行仍待批准运行环境；未配置/不可提取时 fail-closed。
 5. Item58 erratum 已由 work/ota-m0-real-chain@7b861f7 交付并在 v5 消费：docs/evidence/2026-12-25-a17-profile-hash-erratum.md（SHA-256 36953470...5ebf1ea）、manifest（SHA-256 99dac30f...ad0f19）与 docs/profiles/a17_t1057_verified.md 文首 Erratum 固定公开证书摘要与 verifier digest 语义。a17_t1057_verified.json 的规范 Git blob 为 41,548 bytes / SHA-256 5929894132e02a8fb44025e5e393bfb6af92b1b884033cce0d3bceb499e87193；旧自报 42,400 / e815df87... 只是 Windows core.autocrlf 检出 CRLF 字节，不是内容漂移。profile 不再保留旧 fingerprint-label/handoff-hash discrepancy blocker。
 6. 外部工具只读复核：契约盘点记录 /usr/bin/openssl 1.1.1、/bin/mktemp coreutils 8.28、/usr/bin/unzip 6.00、zip 3.0、Java 1.8.0_362、bash/perl/file/ldd 版本；仍须在新 job 运行时复核路径、权限与真实执行结果。
@@ -55,7 +55,7 @@
 
 ### 5. RealOtaValidator 与签名契约
 
-- 结构：ZIP 普通文件、无 symlink/重复/危险路径、解压上限、CRC、六个标准 AB 成员。metadata 检查 AB、T1057/SDK37/Android17/user/release-keys/build 字段；upgrade 需 pre build/incremental。
+- 结构：ZIP 普通文件、无 symlink/重复/危险路径、解压上限、CRC、六个真实 A17 AB 成员。六成员必须为 META-INF/com/android/metadata、META-INF/com/android/metadata.pb、META-INF/com/android/otacert、care_map.pb、payload.bin、payload_properties.txt；缺任一真实成员返回 OTA_REQUIRED_MEMBER_MISSING，只提供顶层 metadata.pb 不能替代 META-INF/com/android/metadata.pb，结构 fail-closed 且签名 skipped_structure_invalid。文本 metadata 从 META-INF/com/android/metadata 读取并检查 AB、T1057/SDK37/Android17/user/release-keys/build 字段；upgrade 需 pre build/incremental；protobuf metadata 从 META-INF/com/android/metadata.pb 定位并校验 file_size 非空。
 - A17 downgrade_wipe 结构门禁：pre-build V02→post-build V01 的对应包，metadata ota-downgrade=yes、ota-wipe=yes，payload_properties POWERWASH=1。downgrade_keep：ota-downgrade=yes、ota-wipe 不存在、POWERWASH 不存在；不把 -o 硬解释成显式 keep 标志。
 - payload_properties 需正整数 FILE_SIZE/METADATA_SIZE 与 FILE_HASH/METADATA_HASH；payload/metadata/care_map 非空。
 - embedded otacert 经 OpenSSL 转 DER 后分别计算三类公开摘要：主 X.509 SHA-256（A16/A17 均完整 64-hex、algorithm=x509_der_sha256）、独立 X.509 DER SHA-1（A16 6ef5a471...42b3f82ea813d、A17 bb098cb8...b0557f4ccd22f80453bc）与公开 SPKI DER SHA-256（A16 1ae8707a...b5b301fab、A17 cdc3a3fa...4f52b5af）。M0/M3 字段名 embedded_otacert_sha256 与 A16/A17 完整 64-hex 主值相符；不存在把 40-hex 误称 SHA-256 的标签差异，Item58 erratum 已澄清。
@@ -76,8 +76,9 @@
 - profile strict v2：A17 c884a7d 四类 verified evidence、immutable evidence roots、supporting tool 指纹、signature verifier 契约；A16 降级 blocked；未 verified 拒绝。
 - fixed planner/JobEngine：A17 四类 argv、wipe destructive+token、keep -o 非 destructive；A16 降级 OPERATION_BLOCKED/5；假/真实适配器合成的成功、失败、超时/取消与清理。
 - RealToolchainImporter、RealKeyInjector（主完整 X.509 SHA-256、独立 DER SHA-1、SPKI DER SHA-256）、RealRunnerAdapter（from_verified_profile、四类 allowlist）、HeartbeatWriter/强杀恢复与 CAS 清理。
-- RealOtaValidator：四类合成 A17 结构/元数据/指纹；wipe/keep 错配 metadata 或 POWERWASH fail-closed；未配置 verifier blocked。
+- RealOtaValidator：合成 A17 归档使用 M3 -02 真实六成员布局；exact-six 接受，逐一缺六成员与顶层 metadata.pb-only 旧布局均 fail-closed，路径穿越/解压预算/CRC/重复成员门禁保持；四类 pre/post/downgrade/wipe/keep 文本 metadata 从 META-INF/com/android/metadata 解析；wipe/keep 错配 metadata 或 POWERWASH fail-closed；未配置 verifier blocked。
+- v7 路径回归：test_real_ota_validator.py 断言真实六成员常量和 evidence 路径/大小/哈希，逐一缺每一成员均 OTA_REQUIRED_MEMBER_MISSING 且 verifier 未调用；仅顶层 metadata.pb 的旧布局被拒；不安全路径、解压超限、CRC 错误、重复成员保持拒绝；四类 A17 文本 metadata 仍正确读取。
 - JobPrivateSignatureVerifierProvisioner/ContractSignatureVerifier：合成 ELF/源 ZIP 的哈希/大小/条目/类型校验、显式只读 binary 复制、非 fresh 目录拒绝、固定 argv/cwd/env、精确 marker、signed-data Digest、失败清理、无输出原文。
 - v6 清理回归：test_linux_cleanup_regressions.py 验证 chmod-before-unlink/rmdir 顺序、owned 目录失败传播、共享 cache 不被放宽、取消/超时/stale 后 0444/0555 工具树无残留、清理失败转 FAILED/退出码14；POSIX 真实 symlink/FIFO 用例断言 SYMLINK_FORBIDDEN / SPECIAL_FILE_FORBIDDEN，在 Linux 上不跳过。
-- 合成 A17 M3 集成：RealToolchainImporter + RealKeyInjector + RealRunnerAdapter + ContractSignatureVerifier(fake command runner) + RealOtaValidator + JobEngine 四类本地 full/upgrade/wipe/keep SUCCEEDED 并清理；未执行真实工具或 226。
+- 合成 A17 M3 集成：合成 helper 改为真实六成员布局，RealToolchainImporter + RealKeyInjector + RealRunnerAdapter + ContractSignatureVerifier(fake command runner) + RealOtaValidator + JobEngine 四类本地 full/upgrade/wipe/keep SUCCEEDED 并清理；这不代表 v7 已在 226 真实执行。
 - 正式 package run CLI：四类真实 adapter 合成执行、validation evidence/provenance、stdout JSON/stderr human summary、token/key 不泄密；未 verified 4、A16 downgrade 5、缺/旧 output_dir 5、jobs 路径越界 15、wipe 错/缺 token 7/15、keep 不接受 wipe stdin 2、bad timeout 2、runner failure 8、timeout 9、pre-cancel 10 与 finally cleanup。

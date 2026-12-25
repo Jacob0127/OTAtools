@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import tempfile
 import unittest
+import warnings
+import zipfile
 from pathlib import Path
 
 from tests.m3_helpers import create_synthetic_ab_ota_zip
@@ -15,6 +17,13 @@ from otatool.errors import (
 from otatool.external import CommandOutput
 from otatool.models import Operation
 from otatool.real_ota import (
+    AB_CARE_MAP_MEMBER,
+    AB_METADATA_MEMBER,
+    AB_METADATA_PB_MEMBER,
+    AB_OTACERT_MEMBER,
+    AB_PAYLOAD_MEMBER,
+    AB_PAYLOAD_PROPERTIES_MEMBER,
+    DEFAULT_REQUIRED_AB_MEMBERS,
     ConfiguredExternalSignatureVerifier,
     RealOtaValidator,
     SignatureVerificationResult,
@@ -115,6 +124,189 @@ class RealOtaValidatorTests(unittest.TestCase):
                 self.assertEqual(report.evidence["metadata"]["pre-device"], "T817")
                 if operation is Operation.UPGRADE_DELTA:
                     self.assertIn("pre-build", report.evidence["metadata"])
+
+    def test_real_a17_exact_six_member_ab_layout_is_accepted_and_evidence_uses_real_paths(self) -> None:
+        expected_members = {
+            "META-INF/com/android/metadata",
+            "META-INF/com/android/metadata.pb",
+            "META-INF/com/android/otacert",
+            "care_map.pb",
+            "payload.bin",
+            "payload_properties.txt",
+        }
+        self.assertEqual(set(DEFAULT_REQUIRED_AB_MEMBERS), expected_members)
+        self.assertEqual(AB_OTACERT_MEMBER, "META-INF/com/android/otacert")
+        self.assertEqual(AB_PAYLOAD_PROPERTIES_MEMBER, "payload_properties.txt")
+        staged = self.staging / "a17-real-layout-full.zip"
+        create_synthetic_ab_ota_zip(
+            staged,
+            "full",
+            certificate_bytes=self.cert_bytes,
+            metadata_overrides={
+                "pre-device": "T1057",
+                "post-sdk-level": "37",
+                "post-build": "ALLDOCUBE/iPlay80/T1057:17/CP2A.260605.016/20261205:user/release-keys",
+                "post-build-incremental": "20261205",
+            },
+        )
+        validator = RealOtaValidator(
+            expected_otacert_fingerprint=self.expected_fp,
+            expected_device="T1057",
+            expected_sdk_level=37,
+            expected_android_release=17,
+            expected_build_type="user",
+            certificate_service=FakeCertificateService(),
+            signature_verifier=FakeSignatureVerifier(verified=True),
+        )
+        report = validator.validate(staged, Operation.FULL)
+        self.assertTrue(report.structure_valid)
+        self.assertTrue(report.real_ota_validated)
+        with zipfile.ZipFile(staged, "r") as archive:
+            names = archive.namelist()
+            self.assertEqual(len(names), 6)
+            self.assertEqual(set(names), expected_members)
+            self.assertNotIn("metadata.pb", names)
+            metadata_bytes = archive.read(AB_METADATA_MEMBER)
+            metadata_pb_bytes = archive.read(AB_METADATA_PB_MEMBER)
+            care_map_bytes = archive.read(AB_CARE_MAP_MEMBER)
+            payload_bytes = archive.read(AB_PAYLOAD_MEMBER)
+        self.assertEqual(report.evidence["member_names"], names)
+        self.assertEqual(
+            report.evidence["metadata_sha256"],
+            hashlib.sha256(metadata_bytes).hexdigest(),
+        )
+        self.assertEqual(report.evidence["metadata_pb_size_bytes"], len(metadata_pb_bytes))
+        self.assertEqual(report.evidence["care_map_pb_size_bytes"], len(care_map_bytes))
+        self.assertEqual(report.evidence["payload_bin_size_bytes"], len(payload_bytes))
+        self.assertEqual(report.evidence["metadata"]["pre-device"], "T1057")
+        self.assertEqual(report.evidence["metadata"]["post-sdk-level"], "37")
+        self.assertEqual(report.evidence["metadata"]["post-build-incremental"], "20261205")
+
+    def test_each_real_ab_member_is_required_and_top_level_metadata_pb_cannot_substitute(self) -> None:
+        for missing_member in DEFAULT_REQUIRED_AB_MEMBERS:
+            with self.subTest(missing_member=missing_member):
+                staged = self.staging / ("missing-" + missing_member.replace("/", "_") + ".zip")
+                create_synthetic_ab_ota_zip(
+                    staged,
+                    "full",
+                    certificate_bytes=self.cert_bytes,
+                    omit_members={missing_member},
+                )
+                verifier = FakeSignatureVerifier(verified=True)
+                report = self.validator(signature_verifier=verifier).validate(
+                    staged,
+                    Operation.FULL,
+                    raise_on_invalid=False,
+                )
+                self.assertFalse(report.valid)
+                self.assertFalse(report.structure_valid)
+                self.assertEqual(report.signature_verification_status, "skipped_structure_invalid")
+                self.assertFalse(report.signature_verified)
+                self.assertEqual(verifier.calls, [])
+                member_check = next(check for check in report.checks if check.check_id == "archive.ab_members")
+                self.assertEqual(member_check.code, "OTA_REQUIRED_MEMBER_MISSING")
+                self.assertIn(missing_member, member_check.message)
+
+        legacy = self.staging / "legacy-top-level-metadata-pb.zip"
+        create_synthetic_ab_ota_zip(
+            legacy,
+            "full",
+            certificate_bytes=self.cert_bytes,
+            omit_members={AB_METADATA_PB_MEMBER},
+            extra_members={"metadata.pb": b"LEGACY-TOP-LEVEL-METADATA-PB"},
+        )
+        verifier = FakeSignatureVerifier(verified=True)
+        report = self.validator(signature_verifier=verifier).validate(
+            legacy,
+            Operation.FULL,
+            raise_on_invalid=False,
+        )
+        self.assertFalse(report.structure_valid)
+        self.assertFalse(report.signature_verified)
+        self.assertEqual(report.signature_verification_status, "skipped_structure_invalid")
+        self.assertEqual(verifier.calls, [])
+        with zipfile.ZipFile(legacy, "r") as archive:
+            legacy_names = archive.namelist()
+        self.assertIn("metadata.pb", legacy_names)
+        self.assertNotIn(AB_METADATA_PB_MEMBER, legacy_names)
+        member_check = next(check for check in report.checks if check.check_id == "archive.ab_members")
+        self.assertEqual(member_check.code, "OTA_REQUIRED_MEMBER_MISSING")
+        self.assertIn(AB_METADATA_PB_MEMBER, member_check.message)
+
+    def test_real_ab_member_path_size_crc_and_duplicate_gates_remain_fail_closed(self) -> None:
+        verifier = FakeSignatureVerifier(verified=True)
+
+        unsafe = self.staging / "unsafe-member.zip"
+        create_synthetic_ab_ota_zip(unsafe, "full", certificate_bytes=self.cert_bytes)
+        with zipfile.ZipFile(unsafe, "a") as archive:
+            archive.writestr("../escape.bin", b"unsafe")
+        report = self.validator(signature_verifier=verifier).validate(
+            unsafe,
+            Operation.FULL,
+            raise_on_invalid=False,
+        )
+        self.assertFalse(report.structure_valid)
+        self.assertEqual(
+            next(check for check in report.checks if check.check_id == "archive.members").code,
+            "OTA_UNSAFE_MEMBER",
+        )
+
+        duplicate = self.staging / "duplicate-member.zip"
+        create_synthetic_ab_ota_zip(duplicate, "full", certificate_bytes=self.cert_bytes)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with zipfile.ZipFile(duplicate, "a") as archive:
+                archive.writestr(AB_PAYLOAD_MEMBER, b"duplicate payload")
+        report = self.validator(signature_verifier=verifier).validate(
+            duplicate,
+            Operation.FULL,
+            raise_on_invalid=False,
+        )
+        self.assertFalse(report.structure_valid)
+        self.assertEqual(
+            next(check for check in report.checks if check.check_id == "archive.members").code,
+            "OTA_DUPLICATE_MEMBER",
+        )
+
+        oversized = self.staging / "oversized-member.zip"
+        create_synthetic_ab_ota_zip(oversized, "full", certificate_bytes=self.cert_bytes)
+        tight_validator = RealOtaValidator(
+            expected_otacert_fingerprint=self.expected_fp,
+            certificate_service=FakeCertificateService(),
+            signature_verifier=verifier,
+            max_uncompressed_bytes=32,
+        )
+        report = tight_validator.validate(oversized, Operation.FULL, raise_on_invalid=False)
+        self.assertFalse(report.structure_valid)
+        self.assertEqual(
+            next(check for check in report.checks if check.check_id == "archive.members").code,
+            "OTA_TOO_LARGE",
+        )
+
+        corrupted = self.staging / "bad-crc.zip"
+        create_synthetic_ab_ota_zip(
+            corrupted,
+            "full",
+            certificate_bytes=self.cert_bytes,
+            compression=zipfile.ZIP_STORED,
+        )
+        raw = bytearray(corrupted.read_bytes())
+        marker = b"SYNTHETIC AB payload\n"
+        offset = raw.find(marker)
+        self.assertGreaterEqual(offset, 0)
+        raw[offset] = ord("X")
+        corrupted.write_bytes(bytes(raw))
+        report = self.validator(signature_verifier=verifier).validate(
+            corrupted,
+            Operation.FULL,
+            raise_on_invalid=False,
+        )
+        self.assertFalse(report.structure_valid)
+        self.assertEqual(
+            next(check for check in report.checks if check.check_id == "archive.crc").code,
+            "OTA_CRC_FAILED",
+        )
+        self.assertEqual(verifier.calls, [])
 
     def test_signature_verifier_not_configured_is_blocked_while_structure_is_independently_valid(self) -> None:
         staged = self.staging / "full.zip"
@@ -341,7 +533,21 @@ class RealOtaValidatorTests(unittest.TestCase):
             ("wrong-build", {"metadata_overrides": {"post-build": "ALLDOCUBE/iPlay80Mini/T999:16/BP/x:user/release-keys"}}, "OTA_BUILD_METADATA_MISMATCH"),
             ("missing-hash", {"properties_overrides": {"FILE_HASH": None}}, "OTA_PAYLOAD_PROPERTIES_INVALID"),
             ("missing-payload", {"omit_members": {"payload.bin"}}, "OTA_REQUIRED_MEMBER_MISSING"),
-            ("empty-metadata", {"empty_payload_member": "metadata.pb"}, "OTA_PAYLOAD_MEMBER_EMPTY"),
+            (
+                "empty-metadata-pb",
+                {"empty_payload_member": AB_METADATA_PB_MEMBER},
+                "OTA_PAYLOAD_MEMBER_EMPTY",
+            ),
+            (
+                "empty-care-map",
+                {"empty_payload_member": AB_CARE_MAP_MEMBER},
+                "OTA_PAYLOAD_MEMBER_EMPTY",
+            ),
+            (
+                "empty-payload",
+                {"empty_payload_member": AB_PAYLOAD_MEMBER},
+                "OTA_PAYLOAD_MEMBER_EMPTY",
+            ),
         ]
         for name, kwargs, reason in cases:
             with self.subTest(name=name):

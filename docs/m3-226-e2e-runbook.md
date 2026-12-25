@@ -1,8 +1,8 @@
-# OTAtool M3 226 真实端到端验收 runbook（v6 正式入口，待执行）
+# OTAtool M3 226 真实端到端验收 runbook（v7 正式入口，待全新运行根执行）
 
-状态：计划，不是实测。负责人已批准并部署 standalone Python 3.11.18；本文件仍不表示 v6 已在 226 执行真实 M3 E2E，也不授权本执行者访问 226、读取真实 key 或刷机。v5 在旧 m3-e2e-20261225-01 的 Linux 全套单测 fail-closed，未进入真实 package run；旧证据保持只读，不复用、不覆盖。v6 修复只读 owned toolchain 清理顺序与 symlink/特殊文件错误码后，真实执行由架构师分配全新的 m3-e2e-<run-id> job_root/out_dir 并另行指派 lead 在 226 执行；先跑全套单测且 Linux 无失败，再顺序执行四类真实 package run。实际 runtime 路径与哈希以部署 manifest/执行时复核为准。
+状态：计划，不是实测。负责人已批准并部署 standalone Python 3.11.18；本文件仍不表示 v7 已在 226 执行真实 M3 E2E，也不授权本执行者访问 226、读取真实 key 或刷机。v5 在 m3-e2e-20261225-01 的 Linux 全套单测 fail-closed；v6 在 m3-e2e-20261225-02 的 Linux 全套 unittest 实测 rc0（Ran 190 tests，failures/errors/skip=0），但第一个正式 full package run 被 RealOtaValidator 误认顶层 metadata.pb 的假阴性以 rc11 fail-closed；生成进程 returncode=0、staged 4,032,995,401 bytes、SHA-256 adc07c3a...c9965 与 M0 一致，后续 upgrade/wipe/keep 与 verifier 停止。旧 -01/-02 运行根与证据保持只读，不复用、不覆盖。v7 修复真实 A17 六成员布局与读取路径后，真实执行由架构师分配全新的 m3-e2e-<run-id> job_root/out_dir 并另行指派 lead 在 226 执行；先跑全套单测且 Linux 无失败，再顺序执行四类真实 package run。实际 runtime 路径与哈希以部署 manifest/执行时复核为准。
 
-正式产品入口是 otatool package run（RealPackageExecutor），本 runbook 不再使用 job-local 244 行辅助脚本。v4 基于 v3 79e863e 增加正式入口、真实 adapter 接线、产品验证报告持久化与 provenance；v5 基于 v4 8865e4e 消费 work/ota-m0-real-chain@7b861f7 Item58 erratum，纠正 A16/A17 的 X.509 SHA-256、DER SHA-1、SPKI SHA-256 与 verifier signed-data digest 口径；v6 基于 v5 f09c09e 修复 POSIX 只读 job-private 清理并统一 SYMLINK_FORBIDDEN / SPECIAL_FILE_FORBIDDEN。旧 work/ota-m3-runbook@0aa56a9 仅保留为历史验收辅助，不是产品入口。不复制参考 ota_tool。
+正式产品入口是 otatool package run（RealPackageExecutor），本 runbook 不再使用 job-local 244 行辅助脚本。v4 基于 v3 79e863e 增加正式入口、真实 adapter 接线、产品验证报告持久化与 provenance；v5 基于 v4 8865e4e 消费 work/ota-m0-real-chain@7b861f7 Item58 erratum，纠正 A16/A17 的 X.509 SHA-256、DER SHA-1、SPKI SHA-256 与 verifier signed-data digest 口径；v6 基于 v5 f09c09e 修复 POSIX 只读 job-private 清理并统一 SYMLINK_FORBIDDEN / SPECIAL_FILE_FORBIDDEN；v7 基于 v6 f70fe04 和 M3 -02 只读证据修复 A17 真实六成员 AB 布局。旧 work/ota-m3-runbook@0aa56a9 仅保留为历史验收辅助，不是产品入口。不复制参考 ota_tool。
 
 ## 1. 已就绪 runtime 与执行标识
 
@@ -15,7 +15,7 @@
     RUN_ID=m3-e2e-<owner-assigned-run-id>
     AUTHORIZED_ROOT=/work/work1/xiaowei
     RUN_ROOT="$AUTHORIZED_ROOT/ota_jobs/$RUN_ID"
-    ARCHIVE_NAME=otatool-v6-src.tar.gz
+    ARCHIVE_NAME=otatool-v7-src.tar.gz
     ARCHIVE_REMOTE="$RUN_ROOT/src/$ARCHIVE_NAME"
     SRC_ROOT="$RUN_ROOT/src/tree"
     A17_PROFILE="$SRC_ROOT/examples/profile.a17-t1057-real.json"
@@ -28,13 +28,13 @@
 
 ## 2. 本地 Windows 制作纯源码投送包
 
-在制作包的 Windows v6 工作树执行 PowerShell。输出仅放 TEMP，不回写 Git 工作树：
+在制作包的 Windows v7 工作树执行 PowerShell。输出仅放 TEMP，不回写 Git 工作树：
 
-    $Repo = 'C:\Users\admin38\orca\workspaces\OTAtools\ota-integration-v6'
+    $Repo = 'C:\Users\admin38\orca\workspaces\OTAtools\ota-integration-v7'
     if (-not (Test-Path "$Repo\src\otatool\real_execution.py")) {
-      throw 'Repo path is not the expected v6 worktree'
+      throw 'Repo path is not the expected v7 worktree'
     }
-    $Out = Join-Path $env:TEMP 'otatool-v6-src.tar.gz'
+    $Out = Join-Path $env:TEMP 'otatool-v7-src.tar.gz'
     if (Test-Path $Out) { Remove-Item -LiteralPath $Out }
     tar.exe -czf $Out -C $Repo --exclude=.git --exclude=__pycache__ --exclude='*.pyc' --exclude='*.pyo' --exclude='.pytest_cache' --exclude='.venv' --exclude='*.tar.gz' --exclude='*.zip' --exclude='*.pac' --exclude='*.apk' --exclude='*.jar' --exclude='*.so' --exclude='*.dll' --exclude='*.exe' --exclude='*.pk8' --exclude='*.pem' --exclude='*.jks' --exclude='*.keystore' --exclude='*.p12' README.md src schemas examples docs tests
     if ($LASTEXITCODE -ne 0) { throw 'tar packaging failed' }
@@ -175,7 +175,17 @@ keep 不请求 wipe token，不接受 --wipe-confirmation-stdin（误加退出2�
 
 M0 build+verify 合计约1,076.4s（17.94min）；加 preflight 对 5.9/11.8GB PAC 哈希、CAS 导入/复制、cleanup/证据，估算25-45min，竞争时按实际。创建 RUN_ROOT 前 df -B1 记录 free，建议 >=12 GiB（12,884,901,888 bytes）：四输出合计4,327,976,341 bytes（4.031GiB）+ CAS 上限2GiB + 顺序 materialized 上限2GiB + verifier 24,719,502 bytes/源码/logs 余量 + OS/new reserve >=1GiB + 安全余量。CAS 上限2GiB、单文件512MiB、20,000文件、写前 reserve>=1GiB 均为 fail-closed，不满足不放宽。
 
-## 7. 签名 verifier 与依赖
+## 7. 真实 A17 六成员结构、签名 verifier 与依赖
+
+据 m3-e2e-20261225-02 的只读 full-failure-analysis.json（SHA-256 72310823...2cac9）与
+real-ota-validation.json（SHA-256 a9da2d78...411bb8），真实 A17 AB OTA 六成员恰为：
+META-INF/com/android/metadata、META-INF/com/android/metadata.pb、
+META-INF/com/android/otacert、care_map.pb、payload.bin、payload_properties.txt。
+v7 文本 metadata（ota-type、pre/post build/incremental、device/SDK、downgrade、wipe）
+只从 META-INF/com/android/metadata 读取；metadata.pb 只从
+META-INF/com/android/metadata.pb 定位并校验 file_size 非空。缺任一真实成员统一
+OTA_REQUIRED_MEMBER_MISSING，只给顶层 metadata.pb 不能替代，签名保持
+skipped_structure_invalid；ZIP 危险路径/重复成员/解压预算/CRC 门禁保持 fail-closed。
 
 真实只读源归档：
 
@@ -196,7 +206,7 @@ M0 build+verify 合计约1,076.4s（17.94min）；加 preflight 对 5.9/11.8GB P
 1. jobs/a17-<op>-e2e/manifest.json：状态迁移到 SUCCEEDED（或失败时的 FAILED/CANCELLED）、profile_verified=true、input_hashes、toolchain fingerprint、公开 signing_certificate_fingerprint、output hashes/size、cleanup complete、owner/heartbeat、confirmation（wipe required/provided=true/method/confirmed_at/token_sha256；keep required=false）；原文 token/私钥不在 manifest。
 2. manifest.toolchain_fingerprint 与 summary.provenance.toolchain_fingerprint 一致；cache/snapshots/<fingerprint>.json 0444 存在且由 CAS 验哈希；runtime.tool_executable_path 位于 job/toolchain；toolchain_id=profile_id；不再有独立 toolchain-import.json 临时脚本产物。
 3. jobs/<id>/logs/stdout.log 与 stderr.log 是真实子进程日志；包私有 bin/home/tmp/cache/heartbeat/verifier/toolchain/private/work/staging 全部清理。
-4. jobs/<id>/evidence/real-ota-validation.json 由产品 EvidenceRecordingRealOtaValidator 自动落盘：adapter=RealOtaValidator、report.structure_valid/signature_verified/real_ota_validated、metadata/wipe/keep/POWERWASH、主完整 X.509 SHA-256、独立 X.509 DER SHA-1、SPKI DER SHA-256、signature.provisioning binary SHA/source kind、fixed argv、exact matched markers、signed_data_sha256_digest、stdout/stderr SHA；无原文。signed_data_sha256_digest 是归档 Signed data SHA-256，不是证书或 SPKI 指纹。
+4. jobs/<id>/evidence/real-ota-validation.json 由产品 EvidenceRecordingRealOtaValidator 自动落盘：adapter=RealOtaValidator、report.structure_valid/signature_verified/real_ota_validated、member_names 为真实六成员（含 META-INF/com/android/metadata.pb，不能只出现顶层 metadata.pb）、metadata/wipe/keep/POWERWASH、主完整 X.509 SHA-256、独立 X.509 DER SHA-1、SPKI DER SHA-256、signature.provisioning binary SHA/source kind、fixed argv、exact matched markers、signed_data_sha256_digest、stdout/stderr SHA；无原文。signed_data_sha256_digest 是归档 Signed data SHA-256，不是证书或 SPKI 指纹。
 5. provenance.module_source_files 路径全部位于只读 SRC_ROOT，hash 与投送源码一致；正式运行只 import 真实 adapter，不含 FakeKeyInjector/FakeArtifactValidator/VirtualFakeRunner/tests probe。
 6. manifest.runtime.key_injection 只含主公开 X.509 SHA-256（完整 64-hex、algorithm=x509_der_sha256）、独立 X.509 DER SHA-1（40-hex）与 SPKI DER SHA-256；A16/A17 精确值见 docs/evidence/2026-12-25-a17-profile-hash-erratum.md 与各 verified profile。key overlay 清理后 job 无 *.pk8/*.pem/*.key/*.jks/*.keystore/*.p12/*releasekey* 文件。
 
@@ -241,4 +251,4 @@ M0 build+verify 合计约1,076.4s（17.94min）；加 preflight 对 5.9/11.8GB P
 
 lead 只回传脱敏摘要：run-id、源码 tar SHA/bytes、runtime path/version/entity+manifest SHA、四份 package-run JSON 与 summary hash、manifest 关键字段、输出实际大小/SHA、validation report SHA/markers/signed-data digest、cleanup/KEY_REMAINING=0、before/after inventory cmp、耗时/磁盘；不得回传私钥、口令、确认原 token 或 verifier stdout/stderr 原文。设备刷机/安装与设备端 wipe/keep、A16 降级、source/lunch/make、reference diff 字节等同、AVB 设备信任链不自动开放。
 
-本 runbook 是待执行计划；本轮 v6 开发/测试未访问 226、未运行真实签包，正式 E2E 等待架构师新 job_root/output_dir 与 lead 派工。首轮新 Linux 全套单测必须为 rc0、无失败错误且 POSIX symlink/FIFO 与只读清理回归实际通过；任何清理失败仍保留 manifest/evidence 并以 cleanup=failed/FAILED/14 fail-closed。
+本 runbook 是待执行计划；本轮 v7 开发/测试未访问 226、未运行真实签包，正式 E2E 等待架构师新 job_root/output_dir 与 lead 派工。首轮新 Linux 全套单测必须为 rc0、无失败错误且 POSIX symlink/FIFO/只读清理回归与真实六成员布局回归实际通过；任何结构、verifier、cleanup 或 policy 失败仍保留 manifest/evidence 并 fail-closed。旧 -01/-02 证据保持只读，不复用、不覆盖。

@@ -6,6 +6,15 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from otatool.real_ota import (
+    AB_CARE_MAP_MEMBER,
+    AB_METADATA_MEMBER,
+    AB_METADATA_PB_MEMBER,
+    AB_OTACERT_MEMBER,
+    AB_PAYLOAD_MEMBER,
+    AB_PAYLOAD_PROPERTIES_MEMBER,
+)
+
 
 SYNTHETIC_TOOL_FILES: dict[str, bytes] = {
     "build/make/tools/releasetools/ota_from_pac_files": b"#!/bin/sh\nexit 0\n",
@@ -67,6 +76,8 @@ def create_synthetic_ab_ota_zip(
     properties_overrides: dict[str, str | None] | None = None,
     omit_members: set[str] | None = None,
     empty_payload_member: str | None = None,
+    extra_members: dict[str, bytes] | None = None,
+    compression: int = zipfile.ZIP_DEFLATED,
 ) -> dict[str, Any]:
     path.parent.mkdir(parents=True, exist_ok=True)
     metadata = {
@@ -101,16 +112,18 @@ def create_synthetic_ab_ota_zip(
     metadata_bytes = ("\n".join(f"{key}={value}" for key, value in metadata.items()) + "\n").encode("utf-8")
     properties_bytes = ("\n".join(f"{key}={value}" for key, value in properties.items()) + "\n").encode("utf-8")
     members: dict[str, bytes] = {
-        "META-INF/com/android/metadata": metadata_bytes,
-        "metadata.pb": b"" if empty_payload_member == "metadata.pb" else b"SYNTHETIC metadata.pb\n",
-        "care_map.pb": b"" if empty_payload_member == "care_map.pb" else b"SYNTHETIC care_map.pb\n",
-        "payload.bin": b"" if empty_payload_member == "payload.bin" else b"SYNTHETIC AB payload\n",
-        "payload_properties.txt": properties_bytes,
-        "META-INF/com/android/otacert": certificate_bytes,
+        AB_METADATA_MEMBER: metadata_bytes,
+        AB_METADATA_PB_MEMBER: b"" if empty_payload_member == AB_METADATA_PB_MEMBER else b"SYNTHETIC metadata.pb\n",
+        AB_OTACERT_MEMBER: certificate_bytes,
+        AB_CARE_MAP_MEMBER: b"" if empty_payload_member == AB_CARE_MAP_MEMBER else b"SYNTHETIC care_map.pb\n",
+        AB_PAYLOAD_MEMBER: b"" if empty_payload_member == AB_PAYLOAD_MEMBER else b"SYNTHETIC AB payload\n",
+        AB_PAYLOAD_PROPERTIES_MEMBER: properties_bytes,
     }
+    if extra_members:
+        members.update(extra_members)
     for omitted in omit_members or set():
         members.pop(omitted, None)
-    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    with zipfile.ZipFile(path, "w", compression=compression) as archive:
         for name, content in members.items():
             archive.writestr(name, content)
     return {

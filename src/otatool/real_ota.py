@@ -26,13 +26,19 @@ from .external import (
 )
 from .models import CheckResult, CheckStatus, Operation
 
+AB_METADATA_MEMBER = "META-INF/com/android/metadata"
+AB_METADATA_PB_MEMBER = "META-INF/com/android/metadata.pb"
+AB_OTACERT_MEMBER = "META-INF/com/android/otacert"
+AB_CARE_MAP_MEMBER = "care_map.pb"
+AB_PAYLOAD_MEMBER = "payload.bin"
+AB_PAYLOAD_PROPERTIES_MEMBER = "payload_properties.txt"
 DEFAULT_REQUIRED_AB_MEMBERS = (
-    "META-INF/com/android/metadata",
-    "metadata.pb",
-    "care_map.pb",
-    "payload.bin",
-    "payload_properties.txt",
-    "META-INF/com/android/otacert",
+    AB_METADATA_MEMBER,
+    AB_METADATA_PB_MEMBER,
+    AB_OTACERT_MEMBER,
+    AB_CARE_MAP_MEMBER,
+    AB_PAYLOAD_MEMBER,
+    AB_PAYLOAD_PROPERTIES_MEMBER,
 )
 SIGNATURE_MARKERS = (
     "Whole package signature VERIFIED",
@@ -408,26 +414,29 @@ class RealOtaValidator:
                             checks.append(_check("archive.crc", False, structure_reason, f"ZIP CRC check failed for member: {bad_member}"))
                         else:
                             checks.append(_check("archive.crc", True, "OTA_CRC_OK", "ZIP CRC check passed"))
-                            for small_name in ("META-INF/com/android/metadata", "payload_properties.txt", "META-INF/com/android/otacert"):
+                            for small_name in (AB_METADATA_MEMBER, AB_PAYLOAD_PROPERTIES_MEMBER, AB_OTACERT_MEMBER):
                                 if archive.getinfo(small_name).file_size > self.max_small_member_bytes:
                                     raise ValueError(f"small OTA member exceeds parsing limit: {small_name}")
-                            metadata_bytes = archive.read("META-INF/com/android/metadata")
-                            properties_bytes = archive.read("payload_properties.txt")
-                            otacert_bytes = archive.read("META-INF/com/android/otacert")
+                            metadata_bytes = archive.read(AB_METADATA_MEMBER)
+                            properties_bytes = archive.read(AB_PAYLOAD_PROPERTIES_MEMBER)
+                            otacert_bytes = archive.read(AB_OTACERT_MEMBER)
                             metadata = _parse_properties(metadata_bytes, "OTA metadata")
                             payload_properties = _parse_properties(properties_bytes, "payload_properties.txt")
+                            payload_bin_info = archive.getinfo(AB_PAYLOAD_MEMBER)
+                            metadata_pb_info = archive.getinfo(AB_METADATA_PB_MEMBER)
+                            care_map_info = archive.getinfo(AB_CARE_MAP_MEMBER)
                             evidence.update({
                                 "metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest(),
                                 "payload_properties_sha256": hashlib.sha256(properties_bytes).hexdigest(),
                                 "otacert_member_sha256": hashlib.sha256(otacert_bytes).hexdigest(),
-                                "payload_bin_size_bytes": archive.getinfo("payload.bin").file_size,
-                                "metadata_pb_size_bytes": archive.getinfo("metadata.pb").file_size,
-                                "care_map_pb_size_bytes": archive.getinfo("care_map.pb").file_size,
+                                "payload_bin_size_bytes": payload_bin_info.file_size,
+                                "metadata_pb_size_bytes": metadata_pb_info.file_size,
+                                "care_map_pb_size_bytes": care_map_info.file_size,
                                 "member_names": names,
                             })
-                            if archive.getinfo("payload.bin").file_size <= 0 or archive.getinfo("metadata.pb").file_size <= 0 or archive.getinfo("care_map.pb").file_size <= 0:
+                            if payload_bin_info.file_size <= 0 or metadata_pb_info.file_size <= 0 or care_map_info.file_size <= 0:
                                 structure_reason = "OTA_PAYLOAD_MEMBER_EMPTY"
-                                checks.append(_check("payload.members", False, structure_reason, "payload.bin/metadata.pb/care_map.pb must be non-empty"))
+                                checks.append(_check("payload.members", False, structure_reason, f"{AB_PAYLOAD_MEMBER}/{AB_METADATA_PB_MEMBER}/{AB_CARE_MAP_MEMBER} must be non-empty"))
                             else:
                                 checks.append(_check("payload.members", True, "OTA_PAYLOAD_MEMBERS_OK", "AB payload members are non-empty"))
                                 metadata_fields_ok = (
