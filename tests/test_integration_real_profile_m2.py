@@ -205,7 +205,7 @@ class IntegrationRealProfileM2Tests(unittest.TestCase):
 
                 spec = self.runner.last_spec
                 self.assertIsNotNone(spec)
-                self.assertEqual(spec.cwd, str(job_dir / "work"))
+                self.assertEqual(spec.cwd, str(job_dir / "toolchain"))
                 self.assertEqual(Path(spec.argv[4]).parent, job_dir / "private" / "overlay")
                 self.assertEqual(Path(spec.argv[-1]).parent, job_dir / "staging")
 

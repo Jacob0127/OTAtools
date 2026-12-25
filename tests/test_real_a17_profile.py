@@ -311,7 +311,7 @@ class RealA17ProfileTests(unittest.TestCase):
                 self.assertEqual(manifest.output_path, expected[operation])
                 self.assertEqual(manifest.cleanup.status.value, "complete")
                 self.assertEqual(runner.last_spec.env["OTATOOL_JOB_ID"], job_id)
-                self.assertEqual(runner.last_spec.cwd, str(jobs_root / job_id / "work"))
+                self.assertEqual(runner.last_spec.cwd, str(jobs_root / job_id / "toolchain"))
                 self.assertEqual(publisher.calls[-1][1], expected[operation])
                 self.assertNotIn(EVIDENCE_OUT_DIR, publisher.calls[-1][1])
                 plan_data = json.loads((jobs_root / job_id / "plan.json").read_text(encoding="utf-8"))
@@ -322,7 +322,14 @@ class RealA17ProfileTests(unittest.TestCase):
                 self.assertEqual(plan_data["argv"][0], TOOL)
                 self.assertEqual(plan_data["cwd"], TOOLS_DIR)
                 self.assertEqual(plan_data["output_path"], expected[operation])
-                self.assertNotIn("FAKE-PRIVATE-KEY-MATERIAL", (jobs_root / job_id / "manifest.json").read_text(encoding="utf-8"))
+                manifest_text = (jobs_root / job_id / "manifest.json").read_text(encoding="utf-8")
+                self.assertNotIn("FAKE-PRIVATE-KEY-MATERIAL", manifest_text)
+                runtime = json.loads(manifest_text)["runtime"]
+                self.assertEqual(runtime["cwd"], str(jobs_root / job_id / "toolchain"))
+                self.assertEqual(runtime["profile_plan_cwd"], TOOLS_DIR)
+                self.assertEqual(runtime["work_dir"], str(jobs_root / job_id / "work"))
+                for transient in ("toolchain", "private", "work", "staging", "cancel.requested"):
+                    self.assertFalse(os.path.lexists(str(jobs_root / job_id / transient)))
         for cache_file in cache.root.rglob("*"):
             if cache_file.is_file():
                 self.assertNotIn(b"FAKE-PRIVATE-KEY-MATERIAL", cache_file.read_bytes())

@@ -37,6 +37,9 @@ DEFAULT_ENV_ALLOWLIST = frozenset(
         "OTATOOL_OPERATION",
         "OTATOOL_STAGE_DIR",
         "OTATOOL_WORK_DIR",
+        "OTATOOL_JOB_TMP",
+        "XDG_CACHE_HOME",
+        "PYTHONDONTWRITEBYTECODE",
     }
 )
 
@@ -63,6 +66,7 @@ class ProcessSpec:
     stdout_log: str | None = None
     stderr_log: str | None = None
     on_output: OutputCallback | None = None
+    on_process_start: Callable[[int], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -157,6 +161,8 @@ class SubprocessRunner:
                 raise PolicyViolationError(f"cancel file is outside allowed roots: {spec.cancel_file}")
         if spec.on_output is not None and not callable(spec.on_output):
             raise PolicyViolationError("on_output must be callable")
+        if spec.on_process_start is not None and not callable(spec.on_process_start):
+            raise PolicyViolationError("on_process_start must be callable")
         return argv, cwd, log_paths
 
     def _build_env(self, overrides: Mapping[str, str]) -> dict[str, str]:
@@ -277,6 +283,23 @@ class SubprocessRunner:
             else:
                 popen_kwargs["start_new_session"] = True
             process = subprocess.Popen(list(argv), shell=False, **popen_kwargs)  # type: ignore[arg-type]
+
+            if spec.on_process_start is not None:
+                try:
+                    spec.on_process_start(process.pid)
+                except Exception:
+                    self._terminate_tree(process)
+                    try:
+                        process.wait(timeout=2)
+                    except (OSError, subprocess.SubprocessError):
+                        pass
+                    for pipe in (process.stdout, process.stderr):
+                        if pipe is not None:
+                            try:
+                                pipe.close()
+                            except OSError:
+                                pass
+                    raise
 
             def reader(stream_name: str, pipe, log_handle) -> None:
                 try:

@@ -147,6 +147,26 @@ class OutDirUnverifiedError(OtaToolError):
     code = "OUT_DIR_UNVERIFIED"
 
 
+class ToolchainImportError(PolicyViolationError):
+    code = "TOOLCHAIN_IMPORT_FAILED"
+
+
+class KeyPairingError(PolicyViolationError):
+    code = "KEY_PAIRING_FAILED"
+
+
+class RuntimeAdapterError(PolicyViolationError):
+    code = "RUNTIME_ADAPTER_ERROR"
+
+
+class ExternalVerifierUnavailableError(PolicyViolationError):
+    code = "EXTERNAL_VERIFIER_UNAVAILABLE"
+
+
+class SignatureVerificationError(ArtifactValidationError):
+    code = "SIGNATURE_VERIFICATION_FAILED"
+
+
 class InternalError(OtaToolError):
     exit_code = ExitCode.INTERNAL_ERROR
     code = "INTERNAL_ERROR"

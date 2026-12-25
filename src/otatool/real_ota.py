@@ -1,0 +1,521 @@
+"""AB OTA structure validation and configured external signature verification."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import stat as stat_module
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import Any, Sequence
+
+from .artifacts import ArtifactValidationReport
+from .errors import (
+    ArtifactValidationError,
+    ExternalVerifierUnavailableError,
+    OtaToolError,
+    SignatureVerificationError,
+)
+from .external import (
+    ExternalCommandRunner,
+    OpenSSLCertificateService,
+    normalize_certificate_fingerprint,
+    normalize_profile_certificate_fingerprint,
+)
+from .models import CheckResult, CheckStatus, Operation
+
+DEFAULT_REQUIRED_AB_MEMBERS = (
+    "META-INF/com/android/metadata",
+    "metadata.pb",
+    "care_map.pb",
+    "payload.bin",
+    "payload_properties.txt",
+    "META-INF/com/android/otacert",
+)
+SIGNATURE_MARKERS = (
+    "Whole package signature VERIFIED",
+    "Payload signatures VERIFIED",
+)
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+@dataclass(frozen=True)
+class SignatureVerificationResult:
+    verified: bool
+    status: str
+    markers: tuple[str, ...]
+    evidence: dict[str, Any]
+
+
+class ConfiguredExternalSignatureVerifier:
+    """Runs an explicitly configured argv template for check_ota_package_signature."""
+
+    def __init__(
+        self,
+        *,
+        binary_path: str | os.PathLike[str],
+        binary_sha256: str,
+        argv_template: Sequence[str],
+        required_markers: Sequence[str] = SIGNATURE_MARKERS,
+        runner: ExternalCommandRunner | None = None,
+        timeout: float = 180.0,
+        require_binary: bool = True,
+    ) -> None:
+        if isinstance(argv_template, (str, bytes)) or not argv_template:
+            raise ValueError("signature verifier argv_template must be a non-empty sequence")
+        self.binary_path = str(binary_path)
+        self.binary_sha256 = normalize_certificate_fingerprint(binary_sha256)
+        self.argv_template = tuple(argv_template)
+        self.required_markers = tuple(required_markers)
+        self.runner = runner or ExternalCommandRunner()
+        self.timeout = timeout
+        if require_binary:
+            self._check_binary()
+        for token in self.argv_template:
+            stripped = token.replace("{archive}", "").replace("{public_certificate}", "")
+            if "{" in stripped or "}" in stripped:
+                raise ValueError("signature verifier argv template contains an unsupported placeholder")
+
+    def _check_binary(self) -> tuple[str, str]:
+        target = Path(self.binary_path)
+        try:
+            info = os.lstat(str(target))
+        except OSError as exc:
+            raise ExternalVerifierUnavailableError("configured signature verifier binary is unavailable") from exc
+        if stat_module.S_ISLNK(info.st_mode) or not stat_module.S_ISREG(info.st_mode):
+            raise ExternalVerifierUnavailableError("configured signature verifier must be a regular non-symlink file")
+        if not os.access(str(target), os.X_OK):
+            raise ExternalVerifierUnavailableError("configured signature verifier binary is not executable")
+        digest = hashlib.sha256()
+        with open(target, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual = digest.hexdigest()
+        if actual != self.binary_sha256:
+            raise ExternalVerifierUnavailableError("configured signature verifier binary hash does not match evidence")
+        return str(target), actual
+
+    def verify(
+        self,
+        archive_path: str | os.PathLike[str],
+        public_certificate_path: str | os.PathLike[str],
+    ) -> SignatureVerificationResult:
+        binary, actual_binary_hash = self._check_binary()
+        archive = Path(archive_path)
+        certificate = Path(public_certificate_path)
+        archive_hash = _sha256_file(archive)
+        cert_hash = _sha256_file(certificate)
+        replacements = {"{archive}": str(archive), "{public_certificate}": str(certificate)}
+        argv: list[str] = []
+        for token in self.argv_template:
+            expanded = token
+            for marker, value in replacements.items():
+                expanded = expanded.replace(marker, value)
+            argv.append(expanded)
+        if not argv or argv[0] != binary:
+            raise ExternalVerifierUnavailableError("signature verifier argv_template must begin with binary_path")
+        try:
+            output = self.runner.run(argv, timeout=self.timeout)
+        except Exception as exc:
+            return SignatureVerificationResult(
+                verified=False,
+                status="blocked",
+                markers=(),
+                evidence={
+                    "reason": "VERIFIER_EXECUTION_UNAVAILABLE",
+                    "exception": type(exc).__name__,
+                    "verifier_binary": binary,
+                    "verifier_binary_sha256": actual_binary_hash,
+                    "archive_path": str(archive),
+                    "archive_sha256": archive_hash,
+                    "public_certificate_path": str(certificate),
+                    "public_certificate_file_sha256": cert_hash,
+                },
+            )
+        text = output.stdout.decode("utf-8", errors="replace")
+        matched = tuple(marker for marker in self.required_markers if marker in text)
+        verified = output.returncode == 0 and len(matched) == len(self.required_markers)
+        evidence = {
+            "verifier_binary": binary,
+            "verifier_binary_sha256": actual_binary_hash,
+            "archive_path": str(archive),
+            "archive_sha256": archive_hash,
+            "public_certificate_path": str(certificate),
+            "public_certificate_file_sha256": cert_hash,
+            "returncode": output.returncode,
+            "required_markers": list(self.required_markers),
+            "matched_markers": list(matched),
+            "stdout_sha256": hashlib.sha256(output.stdout).hexdigest(),
+            "stderr_sha256": hashlib.sha256(output.stderr).hexdigest(),
+        }
+        return SignatureVerificationResult(
+            verified=verified,
+            status="verified" if verified else "failed",
+            markers=matched,
+            evidence=evidence,
+        )
+
+
+def _check(check_id: str, ok: bool, code: str, message: str) -> CheckResult:
+    return CheckResult(
+        check_id=check_id,
+        status=CheckStatus.OK if ok else CheckStatus.FAILED,
+        required=True,
+        code=code,
+        message=message,
+    )
+
+
+def _parse_properties(raw: bytes, label: str) -> dict[str, str]:
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{label} is not UTF-8") from exc
+    result: dict[str, str] = {}
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if "=" not in stripped:
+            raise ValueError(f"{label} contains a malformed line")
+        key, value = stripped.split("=", 1)
+        if not key or key in result:
+            raise ValueError(f"{label} contains an empty or duplicate key")
+        result[key] = value
+    return result
+
+
+class RealOtaValidator:
+    """Validates real AB OTA structure and independently gates signature verification."""
+
+    def __init__(
+        self,
+        *,
+        expected_otacert_fingerprint: str,
+        expected_otacert_fingerprint_algorithm: str | None = None,
+        expected_device: str = "T817",
+        expected_sdk_level: int = 36,
+        expected_android_release: int = 16,
+        expected_build_type: str = "user",
+        required_members: Sequence[str] = DEFAULT_REQUIRED_AB_MEMBERS,
+        certificate_service: OpenSSLCertificateService | None = None,
+        signature_verifier: Any | None = None,
+        public_certificate_path: str | os.PathLike[str] | None = None,
+        key_prefix: str = "releasekey",
+        max_uncompressed_bytes: int = 8 * 1024 * 1024 * 1024,
+        max_small_member_bytes: int = 2 * 1024 * 1024,
+    ) -> None:
+        self.expected_otacert_fingerprint, self.expected_otacert_fingerprint_algorithm = (
+            normalize_profile_certificate_fingerprint(
+                expected_otacert_fingerprint,
+                expected_otacert_fingerprint_algorithm,
+            )
+        )
+        self.expected_device = expected_device
+        self.expected_sdk_level = expected_sdk_level
+        self.expected_android_release = expected_android_release
+        self.expected_build_type = expected_build_type
+        self.required_members = tuple(required_members)
+        self.certificate_service = certificate_service or OpenSSLCertificateService(require_binary=False)
+        self.signature_verifier = signature_verifier
+        self.public_certificate_path = str(public_certificate_path) if public_certificate_path is not None else None
+        self.key_prefix = key_prefix
+        self.max_uncompressed_bytes = max_uncompressed_bytes
+        self.max_small_member_bytes = max_small_member_bytes
+
+    def _resolve_public_certificate(self, archive_path: Path) -> Path | None:
+        if self.public_certificate_path is not None:
+            candidate = Path(self.public_certificate_path)
+        else:
+            job_root = archive_path.parent.parent
+            candidate = job_root / "private" / "overlay" / (self.key_prefix + ".x509.pem")
+        try:
+            info = os.lstat(str(candidate))
+        except OSError:
+            return None
+        if stat_module.S_ISLNK(info.st_mode) or not stat_module.S_ISREG(info.st_mode):
+            return None
+        return candidate
+
+    @staticmethod
+    def _safe_member(name: str) -> bool:
+        if not name or "\\" in name or "\x00" in name or any(ord(char) < 32 for char in name):
+            return False
+        parsed = PurePosixPath(name)
+        if parsed.is_absolute() or str(parsed) != name:
+            return False
+        if ":" in parsed.parts[0]:
+            return False
+        return all(part not in {"", ".", ".."} for part in parsed.parts)
+
+    def validate(
+        self,
+        staged_path: str | os.PathLike[str],
+        operation: Operation | str,
+        *,
+        raise_on_invalid: bool = True,
+    ) -> ArtifactValidationReport:
+        expected_operation = operation if isinstance(operation, Operation) else Operation(operation)
+        if expected_operation not in (Operation.FULL, Operation.UPGRADE_DELTA):
+            raise ArtifactValidationError(
+                "RealOtaValidator only validates M0-evidenced A16 full/upgrade_delta outputs",
+                details={"operation": expected_operation.value},
+            )
+        path = Path(staged_path)
+        try:
+            info = os.lstat(str(path))
+        except OSError as exc:
+            raise ArtifactValidationError(f"staged OTA is missing: {path}") from exc
+        if stat_module.S_ISLNK(info.st_mode) or not stat_module.S_ISREG(info.st_mode):
+            raise ArtifactValidationError("staged OTA must be a regular non-symlink file")
+        if info.st_size <= 0:
+            raise ArtifactValidationError("staged OTA is empty")
+        digest = hashlib.sha256()
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        archive_sha256 = digest.hexdigest()
+
+        checks: list[CheckResult] = [
+            _check("archive.file", True, "OTA_FILE_OK", "staged OTA is a non-empty regular file")
+        ]
+        structure_reason: str | None = None
+        evidence: dict[str, Any] = {
+            "archive_path": str(path),
+            "archive_sha256": archive_sha256,
+            "archive_size_bytes": info.st_size,
+        }
+        structure_valid = False
+        metadata: dict[str, str] = {}
+        payload_properties: dict[str, str] = {}
+        actual_otacert_fp: str | None = None
+        try:
+            with zipfile.ZipFile(path, "r") as archive:
+                members = archive.infolist()
+                names: list[str] = []
+                seen: set[str] = set()
+                total_uncompressed = 0
+                member_error: tuple[str, str] | None = None
+                for member in members:
+                    if not self._safe_member(member.filename):
+                        member_error = ("OTA_UNSAFE_MEMBER", f"unsafe ZIP member: {member.filename!r}")
+                        break
+                    if member.filename in seen:
+                        member_error = ("OTA_DUPLICATE_MEMBER", f"duplicate ZIP member: {member.filename!r}")
+                        break
+                    seen.add(member.filename)
+                    names.append(member.filename)
+                    mode = (member.external_attr >> 16) & 0xFFFF
+                    file_type = stat_module.S_IFMT(mode)
+                    if file_type not in (0, stat_module.S_IFREG, stat_module.S_IFDIR):
+                        member_error = ("OTA_SPECIAL_OR_SYMLINK_MEMBER", f"forbidden member type: {member.filename!r}")
+                        break
+                    total_uncompressed += max(0, int(member.file_size))
+                    if total_uncompressed > self.max_uncompressed_bytes:
+                        member_error = ("OTA_TOO_LARGE", "OTA uncompressed size exceeds configured limit")
+                        break
+                if member_error is not None:
+                    structure_reason = member_error[0]
+                    checks.append(_check("archive.members", False, member_error[0], member_error[1]))
+                else:
+                    checks.append(_check("archive.members", True, "OTA_MEMBERS_SAFE", "ZIP members are safe and unique"))
+                    missing_members = [name for name in self.required_members if name not in seen]
+                    if missing_members:
+                        structure_reason = "OTA_REQUIRED_MEMBER_MISSING"
+                        checks.append(_check("archive.ab_members", False, structure_reason, "missing required AB members: " + ", ".join(missing_members)))
+                    else:
+                        checks.append(_check("archive.ab_members", True, "OTA_AB_MEMBERS_OK", "all required AB OTA members are present"))
+                        bad_member = archive.testzip()
+                        if bad_member is not None:
+                            structure_reason = "OTA_CRC_FAILED"
+                            checks.append(_check("archive.crc", False, structure_reason, f"ZIP CRC check failed for member: {bad_member}"))
+                        else:
+                            checks.append(_check("archive.crc", True, "OTA_CRC_OK", "ZIP CRC check passed"))
+                            for small_name in ("META-INF/com/android/metadata", "payload_properties.txt", "META-INF/com/android/otacert"):
+                                if archive.getinfo(small_name).file_size > self.max_small_member_bytes:
+                                    raise ValueError(f"small OTA member exceeds parsing limit: {small_name}")
+                            metadata_bytes = archive.read("META-INF/com/android/metadata")
+                            properties_bytes = archive.read("payload_properties.txt")
+                            otacert_bytes = archive.read("META-INF/com/android/otacert")
+                            metadata = _parse_properties(metadata_bytes, "OTA metadata")
+                            payload_properties = _parse_properties(properties_bytes, "payload_properties.txt")
+                            evidence.update({
+                                "metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest(),
+                                "payload_properties_sha256": hashlib.sha256(properties_bytes).hexdigest(),
+                                "otacert_member_sha256": hashlib.sha256(otacert_bytes).hexdigest(),
+                                "payload_bin_size_bytes": archive.getinfo("payload.bin").file_size,
+                                "metadata_pb_size_bytes": archive.getinfo("metadata.pb").file_size,
+                                "care_map_pb_size_bytes": archive.getinfo("care_map.pb").file_size,
+                                "member_names": names,
+                            })
+                            if archive.getinfo("payload.bin").file_size <= 0 or archive.getinfo("metadata.pb").file_size <= 0 or archive.getinfo("care_map.pb").file_size <= 0:
+                                structure_reason = "OTA_PAYLOAD_MEMBER_EMPTY"
+                                checks.append(_check("payload.members", False, structure_reason, "payload.bin/metadata.pb/care_map.pb must be non-empty"))
+                            else:
+                                checks.append(_check("payload.members", True, "OTA_PAYLOAD_MEMBERS_OK", "AB payload members are non-empty"))
+                                metadata_fields_ok = (
+                                    metadata.get("ota-type") == "AB"
+                                    and bool(metadata.get("pre-device"))
+                                    and bool(metadata.get("post-build"))
+                                    and bool(metadata.get("post-build-incremental"))
+                                    and bool(metadata.get("post-security-patch-level"))
+                                )
+                                if expected_operation is Operation.UPGRADE_DELTA:
+                                    metadata_fields_ok = metadata_fields_ok and bool(metadata.get("pre-build")) and bool(metadata.get("pre-build-incremental"))
+                                if not metadata_fields_ok:
+                                    structure_reason = "OTA_METADATA_FIELDS_INVALID"
+                                    checks.append(_check("metadata.fields", False, structure_reason, "OTA metadata is missing required AB/build fields"))
+                                else:
+                                    checks.append(_check("metadata.fields", True, "OTA_METADATA_FIELDS_OK", "OTA metadata required fields are present"))
+                                    device_ok = (
+                                        metadata.get("pre-device") == self.expected_device
+                                        and metadata.get("post-sdk-level") == str(self.expected_sdk_level)
+                                    )
+                                    if not device_ok:
+                                        structure_reason = "OTA_DEVICE_OR_SDK_MISMATCH"
+                                        checks.append(_check("metadata.device", False, structure_reason, "pre-device or post-sdk-level does not match expected device"))
+                                    else:
+                                        checks.append(_check("metadata.device", True, "OTA_DEVICE_SDK_OK", "pre-device and post-sdk-level match"))
+                                        release_fragment = f"/{self.expected_device}:{self.expected_android_release}/"
+                                        type_fragment = f":{self.expected_build_type}/release-keys"
+                                        build_values = [metadata.get("post-build", "")]
+                                        if metadata.get("pre-build"):
+                                            build_values.append(metadata["pre-build"])
+                                        builds_ok = all(release_fragment in value and type_fragment in value for value in build_values)
+                                        if not builds_ok:
+                                            structure_reason = "OTA_BUILD_METADATA_MISMATCH"
+                                            checks.append(_check("metadata.build", False, structure_reason, "build metadata does not match expected device/release/build-type"))
+                                        else:
+                                            checks.append(_check("metadata.build", True, "OTA_BUILD_METADATA_OK", "build metadata matches expected device/release/build-type"))
+                                            required_payload_keys = ("FILE_SIZE", "METADATA_SIZE", "FILE_HASH", "METADATA_HASH")
+                                            props_ok = all(payload_properties.get(key) for key in required_payload_keys)
+                                            if props_ok:
+                                                try:
+                                                    props_ok = int(payload_properties["FILE_SIZE"]) > 0 and int(payload_properties["METADATA_SIZE"]) > 0
+                                                except ValueError:
+                                                    props_ok = False
+                                            if not props_ok:
+                                                structure_reason = "OTA_PAYLOAD_PROPERTIES_INVALID"
+                                                checks.append(_check("payload_properties.fields", False, structure_reason, "payload_properties.txt is missing valid size/hash fields"))
+                                            else:
+                                                checks.append(_check("payload_properties.fields", True, "OTA_PAYLOAD_PROPERTIES_OK", "payload properties size/hash fields are present"))
+                                                try:
+                                                    if self.expected_otacert_fingerprint_algorithm == "x509_der_sha1":
+                                                        actual_otacert_fp = self.certificate_service.certificate_fingerprint(
+                                                            otacert_bytes,
+                                                            algorithm="x509_der_sha1",
+                                                        )
+                                                    else:
+                                                        actual_otacert_fp = self.certificate_service.certificate_fingerprint(otacert_bytes)
+                                                except OtaToolError as exc:
+                                                    structure_reason = exc.code
+                                                    checks.append(_check("otacert.fingerprint", False, structure_reason, "embedded public certificate could not be fingerprinted"))
+                                                else:
+                                                    if actual_otacert_fp == self.expected_otacert_fingerprint:
+                                                        algorithm_label = (
+                                                            "SHA-1"
+                                                            if self.expected_otacert_fingerprint_algorithm == "x509_der_sha1"
+                                                            else "SHA-256"
+                                                        )
+                                                        checks.append(_check("otacert.fingerprint", True, "OTA_OTACERT_FINGERPRINT_OK", f"embedded otacert {algorithm_label} matches expected public certificate fingerprint"))
+                                                        structure_valid = True
+                                                    else:
+                                                        structure_reason = "OTA_OTACERT_FINGERPRINT_MISMATCH"
+                                                        checks.append(_check("otacert.fingerprint", False, structure_reason, "embedded otacert fingerprint does not match expected public certificate"))
+        except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError, ValueError, KeyError) as exc:
+            structure_reason = structure_reason or "OTA_ARCHIVE_INVALID"
+            checks.append(_check("archive.zip", False, structure_reason, f"cannot read valid AB OTA ZIP: {type(exc).__name__}"))
+            structure_valid = False
+
+        evidence["structure_valid"] = structure_valid
+        if metadata:
+            evidence["metadata"] = {key: metadata[key] for key in ("ota-type", "pre-device", "post-sdk-level", "pre-build", "post-build", "post-build-incremental", "pre-build-incremental", "post-security-patch-level") if key in metadata}
+        if payload_properties:
+            evidence["payload_properties"] = {key: payload_properties[key] for key in ("FILE_SIZE", "METADATA_SIZE", "FILE_HASH", "METADATA_HASH") if key in payload_properties}
+        evidence["embedded_otacert_fingerprint"] = actual_otacert_fp
+        evidence["expected_otacert_fingerprint"] = self.expected_otacert_fingerprint
+        evidence["otacert_fingerprint_algorithm"] = self.expected_otacert_fingerprint_algorithm
+        if self.expected_otacert_fingerprint_algorithm == "x509_der_sha1":
+            evidence["embedded_otacert_sha1"] = actual_otacert_fp
+            evidence["expected_otacert_sha1"] = self.expected_otacert_fingerprint
+        else:
+            evidence["embedded_otacert_sha256"] = actual_otacert_fp
+            evidence["expected_otacert_sha256"] = self.expected_otacert_fingerprint
+
+        signature_verified = False
+        signature_status = "skipped_structure_invalid"
+        signature_evidence: dict[str, Any] = {}
+        if structure_valid:
+            public_certificate = self._resolve_public_certificate(path)
+            if public_certificate is None:
+                signature_status = "blocked"
+                signature_evidence = {"reason": "PUBLIC_CERTIFICATE_UNAVAILABLE"}
+                checks.append(_check("signature.verification", False, "SIGNATURE_VERIFICATION_BLOCKED", "public certificate is unavailable for independent signature verification"))
+            elif self.signature_verifier is None:
+                signature_status = "blocked"
+                signature_evidence = {
+                    "reason": "SIGNATURE_VERIFIER_COMMAND_UNVERIFIED",
+                    "blocker": "Exact 226 check_ota_package_signature argv and required output markers must be confirmed before real signature validation.",
+                }
+                checks.append(_check("signature.verification", False, "SIGNATURE_VERIFICATION_BLOCKED", "independent signature verifier configuration is not verified"))
+            else:
+                try:
+                    sig_result = self.signature_verifier.verify(path, public_certificate)
+                except ExternalVerifierUnavailableError as exc:
+                    signature_status = "blocked"
+                    signature_evidence = {"reason": exc.code, "message": exc.message}
+                    checks.append(_check("signature.verification", False, "SIGNATURE_VERIFICATION_BLOCKED", exc.message))
+                else:
+                    signature_status = sig_result.status
+                    signature_verified = bool(sig_result.verified)
+                    signature_evidence = dict(sig_result.evidence)
+                    checks.append(
+                        _check(
+                            "signature.verification",
+                            signature_verified,
+                            "OTA_SIGNATURE_VERIFIED" if signature_verified else "OTA_SIGNATURE_VERIFICATION_FAILED",
+                            "whole-package and payload signatures independently verified"
+                            if signature_verified
+                            else "independent signature verification failed or did not emit required markers",
+                        )
+                    )
+        evidence["signature_verification_status"] = signature_status
+        evidence["signature"] = signature_evidence
+
+        overall_valid = structure_valid and signature_verified
+        report = ArtifactValidationReport(
+            valid=overall_valid,
+            sha256=archive_sha256,
+            size_bytes=info.st_size,
+            checks=tuple(checks),
+            signature_verified=signature_verified,
+            real_ota_validated=overall_valid,
+            structure_valid=structure_valid,
+            signature_verification_status=signature_status,
+            evidence=evidence,
+        )
+        if not overall_valid and raise_on_invalid:
+            if not structure_valid:
+                raise ArtifactValidationError(
+                    f"{structure_reason}: OTA structure validation failed",
+                    details={"reason": structure_reason, "structure_valid": False, "evidence": evidence},
+                )
+            if signature_status == "blocked":
+                raise ExternalVerifierUnavailableError(
+                    "OTA signature verification is blocked: "
+                    + str(signature_evidence.get("message") or signature_evidence.get("blocker") or signature_evidence.get("reason")),
+                    details={"evidence": evidence},
+                )
+            raise SignatureVerificationError(
+                "independent OTA signature verification failed",
+                details={"evidence": evidence},
+            )
+        return report

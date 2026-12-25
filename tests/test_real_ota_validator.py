@@ -1,0 +1,298 @@
+from __future__ import annotations
+
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests.m3_helpers import create_synthetic_ab_ota_zip
+
+from otatool.errors import (
+    ArtifactValidationError,
+    ExternalVerifierUnavailableError,
+    SignatureVerificationError,
+)
+from otatool.external import CommandOutput
+from otatool.models import Operation
+from otatool.real_ota import (
+    ConfiguredExternalSignatureVerifier,
+    RealOtaValidator,
+    SignatureVerificationResult,
+)
+
+
+class FakeCertificateService:
+    def certificate_fingerprint(self, certificate, *, algorithm="x509_der_sha256"):
+        if algorithm == "x509_der_sha1":
+            return hashlib.sha1(certificate).hexdigest()
+        if algorithm != "x509_der_sha256":
+            raise ValueError("unsupported certificate fingerprint algorithm")
+        return hashlib.sha256(certificate).hexdigest()
+
+
+class FakeSignatureVerifier:
+    def __init__(self, *, verified: bool, status: str | None = None):
+        self.verified = verified
+        self.status = status or ("verified" if verified else "failed")
+        self.calls: list[tuple[Path, Path]] = []
+
+    def verify(self, archive_path, public_certificate_path):
+        self.calls.append((Path(archive_path), Path(public_certificate_path)))
+        return SignatureVerificationResult(
+            verified=self.verified,
+            status=self.status,
+            markers=("Whole package signature VERIFIED", "Payload signatures VERIFIED") if self.verified else (),
+            evidence={
+                "returncode": 0 if self.verified else 1,
+                "stdout_sha256": hashlib.sha256(b"synthetic verifier output").hexdigest(),
+                "matched_markers": (
+                    ["Whole package signature VERIFIED", "Payload signatures VERIFIED"]
+                    if self.verified
+                    else []
+                ),
+            },
+        )
+
+
+class FakeCommandRunner:
+    def __init__(self, *, returncode: int, stdout: bytes, stderr: bytes = b""):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+        self.calls: list[tuple[list[str], bytes | None, float | None]] = []
+
+    def run(self, argv, *, input_bytes=None, timeout=None):
+        self.calls.append((list(argv), input_bytes, timeout))
+        return CommandOutput(self.returncode, self.stdout, self.stderr)
+
+
+class RealOtaValidatorTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory(prefix="otatool-m3-ota-")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.job_root = self.root / "job"
+        self.staging = self.job_root / "staging"
+        self.overlay = self.job_root / "private" / "overlay"
+        self.staging.mkdir(parents=True)
+        self.overlay.mkdir(parents=True)
+        self.cert_bytes = b"SYNTHETIC-PUBLIC-CERTIFICATE\n"
+        self.certificate_path = self.overlay / "releasekey.x509.pem"
+        self.certificate_path.write_bytes(self.cert_bytes)
+        self.expected_fp = hashlib.sha256(self.cert_bytes).hexdigest()
+
+    def validator(self, *, signature_verifier=None, expected_fp=None):
+        return RealOtaValidator(
+            expected_otacert_fingerprint=expected_fp or self.expected_fp,
+            certificate_service=FakeCertificateService(),
+            signature_verifier=signature_verifier,
+        )
+
+    def test_valid_full_and_upgrade_are_validated_with_separate_structure_and_signature(self) -> None:
+        for operation in (Operation.FULL, Operation.UPGRADE_DELTA):
+            with self.subTest(operation=operation.value):
+                staged = self.staging / (operation.value + ".zip")
+                create_synthetic_ab_ota_zip(staged, operation.value, certificate_bytes=self.cert_bytes)
+                verifier = FakeSignatureVerifier(verified=True)
+                report = self.validator(signature_verifier=verifier).validate(staged, operation)
+                self.assertTrue(report.valid)
+                self.assertTrue(report.structure_valid)
+                self.assertTrue(report.signature_verified)
+                self.assertTrue(report.real_ota_validated)
+                self.assertEqual(report.signature_verification_status, "verified")
+                codes = {check.check_id: check.code for check in report.checks}
+                self.assertEqual(codes["archive.crc"], "OTA_CRC_OK")
+                self.assertEqual(codes["otacert.fingerprint"], "OTA_OTACERT_FINGERPRINT_OK")
+                self.assertEqual(codes["signature.verification"], "OTA_SIGNATURE_VERIFIED")
+                self.assertEqual(report.evidence["archive_sha256"], hashlib.sha256(staged.read_bytes()).hexdigest())
+                self.assertEqual(report.evidence["embedded_otacert_sha256"], self.expected_fp)
+                self.assertEqual(verifier.calls[-1][1], self.certificate_path)
+                self.assertEqual(report.evidence["metadata"]["pre-device"], "T817")
+                if operation is Operation.UPGRADE_DELTA:
+                    self.assertIn("pre-build", report.evidence["metadata"])
+
+    def test_signature_verifier_not_configured_is_blocked_while_structure_is_independently_valid(self) -> None:
+        staged = self.staging / "full.zip"
+        create_synthetic_ab_ota_zip(staged, "full", certificate_bytes=self.cert_bytes)
+        validator = self.validator(signature_verifier=None)
+        report = validator.validate(staged, Operation.FULL, raise_on_invalid=False)
+        self.assertFalse(report.valid)
+        self.assertTrue(report.structure_valid)
+        self.assertFalse(report.signature_verified)
+        self.assertFalse(report.real_ota_validated)
+        self.assertEqual(report.signature_verification_status, "blocked")
+        self.assertEqual(report.evidence["signature"]["reason"], "SIGNATURE_VERIFIER_COMMAND_UNVERIFIED")
+        signature_check = next(check for check in report.checks if check.check_id == "signature.verification")
+        self.assertEqual(signature_check.code, "SIGNATURE_VERIFICATION_BLOCKED")
+        with self.assertRaises(ExternalVerifierUnavailableError) as context:
+            validator.validate(staged, Operation.FULL)
+        self.assertEqual(context.exception.code, "EXTERNAL_VERIFIER_UNAVAILABLE")
+        self.assertTrue(context.exception.details["evidence"]["structure_valid"])
+
+    def test_a17_sha1_otacert_and_metadata_are_checked_without_claiming_signature(self) -> None:
+        expected_sha1 = hashlib.sha1(self.cert_bytes).hexdigest()
+        validator = RealOtaValidator(
+            expected_otacert_fingerprint=expected_sha1,
+            expected_otacert_fingerprint_algorithm="x509_der_sha1",
+            expected_device="T1057",
+            expected_sdk_level=37,
+            expected_android_release=17,
+            expected_build_type="user",
+            certificate_service=FakeCertificateService(),
+            signature_verifier=None,
+        )
+        for operation in (Operation.FULL, Operation.UPGRADE_DELTA):
+            with self.subTest(operation=operation.value):
+                staged = self.staging / ("a17-" + operation.value + ".zip")
+                overrides = {
+                    "pre-device": "T1057",
+                    "post-sdk-level": "37",
+                    "post-build": (
+                        "ALLDOCUBE/iPlay80/T1057:17/BP2A.250605.031.A3/20261205:user/release-keys"
+                    ),
+                }
+                if operation is Operation.UPGRADE_DELTA:
+                    overrides["pre-build"] = (
+                        "ALLDOCUBE/iPlay80/T1057:17/BP2A.250605.031.A3/20261126:user/release-keys"
+                    )
+                create_synthetic_ab_ota_zip(
+                    staged,
+                    operation.value,
+                    certificate_bytes=self.cert_bytes,
+                    metadata_overrides=overrides,
+                )
+                report = validator.validate(staged, operation, raise_on_invalid=False)
+                self.assertTrue(report.structure_valid)
+                self.assertFalse(report.signature_verified)
+                self.assertFalse(report.real_ota_validated)
+                self.assertEqual(report.signature_verification_status, "blocked")
+                self.assertEqual(report.evidence["otacert_fingerprint_algorithm"], "x509_der_sha1")
+                self.assertEqual(report.evidence["embedded_otacert_sha1"], expected_sha1)
+                self.assertEqual(report.evidence["expected_otacert_sha1"], expected_sha1)
+                self.assertEqual(report.evidence["metadata"]["pre-device"], "T1057")
+                self.assertEqual(report.evidence["metadata"]["post-sdk-level"], "37")
+
+    def test_failed_external_signature_does_not_invalidate_structure_but_fails_artifact(self) -> None:
+        staged = self.staging / "full.zip"
+        create_synthetic_ab_ota_zip(staged, "full", certificate_bytes=self.cert_bytes)
+        validator = self.validator(signature_verifier=FakeSignatureVerifier(verified=False))
+        report = validator.validate(staged, Operation.FULL, raise_on_invalid=False)
+        self.assertFalse(report.valid)
+        self.assertTrue(report.structure_valid)
+        self.assertFalse(report.signature_verified)
+        self.assertEqual(report.signature_verification_status, "failed")
+        self.assertFalse(report.real_ota_validated)
+        with self.assertRaises(SignatureVerificationError) as context:
+            validator.validate(staged, Operation.FULL)
+        self.assertEqual(context.exception.exit_code, 11)
+        self.assertEqual(context.exception.code, "SIGNATURE_VERIFICATION_FAILED")
+
+    def test_structure_metadata_payload_and_certificate_failures_are_distinct(self) -> None:
+        cases = [
+            ("wrong-device", {"metadata_overrides": {"pre-device": "T999"}}, "OTA_DEVICE_OR_SDK_MISMATCH"),
+            ("wrong-ota-type", {"metadata_overrides": {"ota-type": "BLOCK"}}, "OTA_METADATA_FIELDS_INVALID"),
+            ("wrong-build", {"metadata_overrides": {"post-build": "ALLDOCUBE/iPlay80Mini/T999:16/BP/x:user/release-keys"}}, "OTA_BUILD_METADATA_MISMATCH"),
+            ("missing-hash", {"properties_overrides": {"FILE_HASH": None}}, "OTA_PAYLOAD_PROPERTIES_INVALID"),
+            ("missing-payload", {"omit_members": {"payload.bin"}}, "OTA_REQUIRED_MEMBER_MISSING"),
+            ("empty-metadata", {"empty_payload_member": "metadata.pb"}, "OTA_PAYLOAD_MEMBER_EMPTY"),
+        ]
+        for name, kwargs, reason in cases:
+            with self.subTest(name=name):
+                staged = self.staging / f"{name}.zip"
+                create_synthetic_ab_ota_zip(staged, "full", certificate_bytes=self.cert_bytes, **kwargs)
+                report = self.validator(signature_verifier=FakeSignatureVerifier(verified=True)).validate(
+                    staged, Operation.FULL, raise_on_invalid=False
+                )
+                self.assertFalse(report.valid)
+                self.assertFalse(report.structure_valid)
+                self.assertEqual(report.signature_verification_status, "skipped_structure_invalid")
+                self.assertFalse(report.signature_verified)
+                with self.assertRaises(ArtifactValidationError) as context:
+                    self.validator(signature_verifier=FakeSignatureVerifier(verified=True)).validate(
+                        staged, Operation.FULL
+                    )
+                self.assertEqual(context.exception.details["reason"], reason)
+
+        staged = self.staging / "upgrade.zip"
+        create_synthetic_ab_ota_zip(
+            staged,
+            "upgrade_delta",
+            certificate_bytes=self.cert_bytes,
+            metadata_overrides={"pre-build": None},
+        )
+        with self.assertRaises(ArtifactValidationError) as context:
+            self.validator(signature_verifier=FakeSignatureVerifier(verified=True)).validate(
+                staged, Operation.UPGRADE_DELTA
+            )
+        self.assertEqual(context.exception.details["reason"], "OTA_METADATA_FIELDS_INVALID")
+
+        wrong_cert = self.staging / "wrong-cert.zip"
+        create_synthetic_ab_ota_zip(
+            wrong_cert,
+            "full",
+            certificate_bytes=b"DIFFERENT-SYNTHETIC-CERTIFICATE\n",
+        )
+        with self.assertRaises(ArtifactValidationError) as context:
+            self.validator(signature_verifier=FakeSignatureVerifier(verified=True)).validate(
+                wrong_cert, Operation.FULL
+            )
+        self.assertEqual(context.exception.details["reason"], "OTA_OTACERT_FINGERPRINT_MISMATCH")
+
+    def test_configured_external_signature_verifier_uses_exact_template_and_hash_evidence(self) -> None:
+        staged = self.staging / "full.zip"
+        create_synthetic_ab_ota_zip(staged, "full", certificate_bytes=self.cert_bytes)
+        binary = self.root / "check_ota_package_signature"
+        binary.write_bytes(b"SYNTHETIC-VERIFIER-BINARY\n")
+        try:
+            binary.chmod(0o755)
+        except OSError:
+            pass
+        binary_sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+        output = b"Whole package signature VERIFIED\nPayload signatures VERIFIED\nDIGEST synthetic\n"
+        runner = FakeCommandRunner(returncode=0, stdout=output)
+        verifier = ConfiguredExternalSignatureVerifier(
+            binary_path=binary,
+            binary_sha256=binary_sha,
+            argv_template=[str(binary), "--package", "{archive}", "--public-cert", "{public_certificate}"],
+            runner=runner,
+        )
+        result = verifier.verify(staged, self.certificate_path)
+        self.assertTrue(result.verified)
+        self.assertEqual(result.status, "verified")
+        self.assertEqual(result.markers, ("Whole package signature VERIFIED", "Payload signatures VERIFIED"))
+        self.assertEqual(
+            runner.calls[0][0],
+            [str(binary), "--package", str(staged), "--public-cert", str(self.certificate_path)],
+        )
+        self.assertEqual(result.evidence["verifier_binary_sha256"], binary_sha)
+        self.assertEqual(result.evidence["archive_sha256"], hashlib.sha256(staged.read_bytes()).hexdigest())
+        self.assertEqual(result.evidence["stdout_sha256"], hashlib.sha256(output).hexdigest())
+        self.assertNotIn("stdout", result.evidence)
+
+        failed_runner = FakeCommandRunner(returncode=1, stdout=b"Whole package signature VERIFIED\n", stderr=b"private-looking-error")
+        failed = ConfiguredExternalSignatureVerifier(
+            binary_path=binary,
+            binary_sha256=binary_sha,
+            argv_template=[str(binary), "{archive}", "{public_certificate}"],
+            runner=failed_runner,
+        ).verify(staged, self.certificate_path)
+        self.assertFalse(failed.verified)
+        self.assertEqual(failed.status, "failed")
+        self.assertNotIn("stderr", failed.evidence)
+
+        with self.assertRaises(ExternalVerifierUnavailableError):
+            ConfiguredExternalSignatureVerifier(
+                binary_path=binary,
+                binary_sha256="0" * 64,
+                argv_template=[str(binary), "{archive}", "{public_certificate}"],
+            )
+        with self.assertRaises(ValueError):
+            ConfiguredExternalSignatureVerifier(
+                binary_path=binary,
+                binary_sha256=binary_sha,
+                argv_template=[str(binary), "--free", "{unknown}"],
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

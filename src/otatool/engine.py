@@ -6,7 +6,7 @@ import math
 import os
 import threading
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Callable
 
 from .artifacts import StagedArtifactPublisher, StagedArtifactValidator
@@ -15,6 +15,7 @@ from .errors import (
     OtaToolError,
     OutDirUnverifiedError,
     PolicyViolationError,
+    RuntimeAdapterError,
 )
 from .gates import ExecutionConfirmation, ExecutionGate
 from .job_models import (
@@ -28,7 +29,7 @@ from .job_store import JobStore, cleanup_transient_entries
 from .models import JobPlan, Operation, PackageRequest
 from .planner import build_job_plan
 from .preflight import Probe, run_preflight
-from .profile import resolve_profile_for_output
+from .profile import is_within, path_flavor, resolve_profile_for_output
 from .runner import ExecutionResult, ProcessSpec, RunStatus
 from .toolchain import ContentAddressedToolchainStore, ToolchainSnapshot
 
@@ -322,9 +323,31 @@ class JobEngine:
                 staged_output=str(staged_output),
             )
             work_dir = job_dir / "work"
+            runtime_cwd = work_dir
+            if (
+                effective_profile.toolchain.source_kind == "prebuilt_directory"
+                and is_within(
+                    plan.cwd,
+                    effective_profile.toolchain.tools_dir,
+                    allow_equal=True,
+                )
+            ):
+                if path_flavor(plan.cwd) == "windows":
+                    relative_cwd = PureWindowsPath(plan.cwd).relative_to(
+                        PureWindowsPath(effective_profile.toolchain.tools_dir)
+                    )
+                else:
+                    relative_cwd = PurePosixPath(plan.cwd).relative_to(
+                        PurePosixPath(effective_profile.toolchain.tools_dir)
+                    )
+                runtime_cwd = Path(materialized.root).joinpath(*relative_cwd.parts)
+                if not runtime_cwd.is_dir():
+                    raise RuntimeAdapterError(
+                        "materialized prebuilt toolchain does not contain the required cwd"
+                    )
             process_spec = ProcessSpec(
                 argv=runtime_argv,
-                cwd=str(work_dir),
+                cwd=str(runtime_cwd),
                 allowed_cwd_roots=(str(job_dir),),
                 env={
                     "OTATOOL_JOB_ID": job,
@@ -343,7 +366,9 @@ class JobEngine:
                 {
                     "signing_certificate_fingerprint": injection.certificate_fingerprint,
                     "runtime": {
-                        "cwd": str(work_dir),
+                        "cwd": str(runtime_cwd),
+                        "profile_plan_cwd": plan.cwd,
+                        "work_dir": str(work_dir),
                         "staged_output_path": str(staged_output),
                         "tool_executable_path": materialized.executable_path,
                         "toolchain_root": materialized.root,
