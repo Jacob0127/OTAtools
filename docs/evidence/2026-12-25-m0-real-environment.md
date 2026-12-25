@@ -2,7 +2,7 @@
 
 核验日期：2026-12-25（Asia/Shanghai，UTC+08:00）
 
-本机证据窗口：2026-12-25T15:48:22+08:00 至约 2026-12-25T16:04+08:00
+本机证据窗口：2026-12-25T15:48:22+08:00 至约 2026-12-25T16:04+08:00；17:24–17:41 复核见第 11 节
 
 证据分支：work/ota-m0-real-chain
 
@@ -10,7 +10,16 @@
 
 独立 worktree：C:\Users\admin38\orca\workspaces\OTAtool\ota-m0-real-chain
 
-## 1. 结论先行
+> **2026-12-25 17:24–17:41 状态更新：负责人确认 androidserver 即 226，身份门禁解除。**
+> 本 worker 仅经 Orca `--environment 226` 重新连接；实时身份再次实测为 `machineName=androidserver`、
+> `platform=linux`。重连后的 runtime 可达，但该 runtime 对授权路径 `/work1/xiaowei` 的只读探测
+> 返回 `ENOENT: no such file or directory, stat '/work1/xiaowei'`，环境医生也报告
+> `Path is not a directory: /work1/xiaowei`。因此当前阻塞已从“身份冲突”转为“226 的 Orca runtime
+> 看不到 `/work1/xiaowei`”；旧的身份阻塞段落保留为当时的历史审计记录，最新结论与命令台账见第 11 节。
+
+## 1. 当时结论（历史记录；身份门禁已由第 11 节解除）
+
+以下为 16:04 时点的历史记录，不代表当前状态；最新身份与路径门禁结论见第 11 节。
 
 当前不能把 M0 真实整包与差分闭环迁移到 226。负责人更新边界后，本 worker 只继续探查
 226 与 Orca 的 226 配对环境，没有再访问任何其他主机，也没有在 226 上执行任何命令。
@@ -233,11 +242,12 @@ orca host name --environment 226；均无远端 cwd、无远端写入。
   release/OTAtools 目录项。仅只读文本和目录元数据；未读 key 内容，未哈希 5–6 GB PAC。
 - 上述历史只读检查均没有在 Z: 或 SPRD 源树创建、修改、重命名或删除文件。
 
-## 10. 16:07–16:27 追加复核：名为 226 的 environment 报告为 androidserver
+## 10. 16:07–16:27 历史复核：当时因 androidserver 名称冲突而停止（身份已由负责人确认）
 
-本节是新的实测结果，覆盖第 1 节对“保存的 226 配对环境”的身份解释。
+本节保留 16:07–16:27 的当时实测与停止依据。负责人现已确认 androidserver 就是 226，因此
+当时把该名称视为身份冲突的结论已被第 11 节的身份通过与路径阻塞结论取代。
 
-### 10.1 结论与立即停止
+### 10.1 当时的结论与立即停止（身份阻塞现已解除，见第 11 节）
 
 负责人在本时段恢复了名为 `226` 的 Orca environment。`orca status --environment 226 --json`
 实测返回 `runtime.reachable=true`、`connectionState=connected`、`runtimeId=8605f03a-33c7-43d7-9334-04daf03be44d`、
@@ -253,6 +263,9 @@ orca host name --environment 226；均无远端 cwd、无远端写入。
 立即停止所有 `--environment 226` 调用；此后没有再向任何远端环境发命令、创建终端、读取目录或
 写入文件。此前命令并不知道该名称错配，均试图按负责人说明操作名为 226 的环境；下表完整保留
 这些调用，不能将其改写成“已验证 226”。
+
+后续负责人已明确确认 `androidserver` 就是 226；因此上述身份门禁已经解除，下面第 10 节仅保留
+为了记录 16:07–16:27 的当时停止依据，不再代表当前阻塞状态。
 
 本地 `orca host list --json` 同时列出两个不同对象：一个名为 `androidserver` 的 SSH 目标
 （`connected=false`）、一个名为 `226` 的 SSH 目标
@@ -323,16 +336,17 @@ OS、内核、CPU、内存、磁盘、权限、工具链、profile、OTAtools、
 | 现成输入 | `otatools.zip` 路径/权限/size/mtime/SHA-256；PAC 与两个版本 OTA 源；release key 权限/类型/size/配对/公开指纹 | 未核实；未读取任何 key 内容 |
 | 门禁 | 是否可在 `/work1/xiaowei/ota_jobs/<run-id>/` 零污染完成一个真实整包和一个真实差分 | 未核实；未创建作业目录 |
 
-### 10.5 可交给 M1 的字段结论
+### 10.5 可交给 M1 的字段结论（身份项已按第 11 节更新）
 
-本次没有取得可作为真实 226 profile 实测值的字段。M1 不得把下面的空值用历史 SMB 线索、
-Orca 保存名称或错误 host 的 runtime 信息代填。可以直接消费的是阻塞状态及原因。
+16:27 当时没有取得可作为真实 226 profile 实测值的字段；负责人确认 androidserver 即 226 后，
+第 11 节补入了环境与身份实测值，但授权路径仍不可见。M1 不得把下面的空值用历史 SMB 线索或
+其他 host 的 runtime 信息代填。可以直接消费的是身份通过与当前阻塞状态及原因。
 
 | M1 profile 待补字段 | 本次结果/建议取值 |
 |---|---|
-| `environment.hostname` / `environment.machine_name` | 未核实；已验证的是名称 `226` 的 environment 自报 `androidserver`，故身份门禁为 mismatch |
-| `environment.runtime_reachable` | true 仅对错误的 `androidserver` runtime；不可填入真实 226 profile |
-| `environment.platform` | `linux` 仅来自错误 runtime/配对元数据；不可作为真实 226 实测 |
+| `environment.hostname` / `environment.machine_name` | 负责人确认 androidserver 即 226，身份门禁解除；第 11 节再次实测该 environment 自报 `androidserver` |
+| `environment.runtime_reachable` | true（第 11 节：已确认的 226 runtime 可达；授权路径仍不可见） |
+| `environment.platform` | `linux`（负责人确认 androidserver 即 226，第 11 节再次实测） |
 | `host.os`、`host.os_version`、`host.kernel`、`host.arch` | 未核实 |
 | `host.user`、`host.uid`、`host.gid`、`host.groups`、`host.umask` | 未核实 |
 | `host.cpu_model`、`host.cpu_count`、`host.memory_bytes` | 未核实 |
@@ -345,11 +359,11 @@ Orca 保存名称或错误 host 的 runtime 信息代填。可以直接消费的
 | `toolchain.source`、`toolchain.path`、`toolchain.version`、`toolchain.sha256` | 未核实 |
 | `inputs.pac.*`、`inputs.source_a.*`、`inputs.source_b.*`、`inputs.diff_base.*`、`inputs.diff_target.*` | 未核实 |
 | `keys.release.pk8.*`、`keys.release.cert.*`、`keys.release.match`、`keys.release.subject_sha256` | 未核实；未读取、未复制、未注入 |
-| `readiness.identity_verified` | false |
+| `readiness.identity_verified` | true（负责人已确认 androidserver 即 226；实时身份探测与该确认一致） |
 | `readiness.inputs_complete` | false（未核实） |
-| `readiness.blockers` | `["environment_name_226_reports_androidserver_identity", "no_real_226_shell_or_workspace_binding"]` |
+| `readiness.blockers` | `["environment_226_runtime_work1_xiaowei_enoent", "no_authorized_remote_worktree_or_shell"]`；身份冲突已解除 |
 
-### 10.6 最小解除阻塞步骤
+### 10.6 当时的最小解除阻塞步骤（历史；当前步骤见第 11.6 节）
 
 1. 协调者必须在 Orca 中重新核对环境绑定：名为 `226` 的 environment 当前由
    `machineName=androidserver`、runtimeId `8605f03a-33c7-43d7-9334-04daf03be44d` 回答。
@@ -366,10 +380,116 @@ Orca 保存名称或错误 host 的 runtime 信息代填。可以直接消费的
 ### 10.7 写入与清理结果
 
 - 真实 226：未取得 shell，未创建 `/work1/xiaowei/ota_jobs/`，远端写入 **零**。
-- 误名为 226、实报 androidserver 的 runtime：收到的均是可失败的控制面命令；`terminal create`
+- 当时因身份名称冲突而停止查询的 runtime（现确认就是 226）：收到的均是可失败的控制面命令；`terminal create`
   两次拒绝、`repo add` 均报路径不存在、`setup-create` 报项目不存在、SSH host 注册被拒绝，
   没有成功分支。没有运行 shell、解压、读 key、复制 PAC、签名或构建。
 - 作业目录、staging、缓存、HOME/TMPDIR 重定向、key 临时注入：均未开始，因此没有临时注入
   或需要删除的作业产物。
 - 本地仅向独立 worktree 的证据文档追加本审计记录，并创建本地 Git commit；不修改主工作区或
   M1 分支。
+
+## 11. 17:24–17:41 复核：身份门禁解除，但 environment 226 看不到 /work1/xiaowei
+
+### 11.1 结论先行
+
+- **身份门禁已解除。** 负责人明确确认 `androidserver` 就是 226；本 worker 仅经 Orca
+  `--environment 226` 重新连接后，两次实测均为 `machineName=androidserver`、`platform=linux`。
+- 本机 Orca 远程主机菜单里只对名为 `226` 的远程服务器执行了“连接”。连接后本地端口
+  `127.0.0.1:6436` 开始监听，`orca status --environment 226 --json` 返回
+  `reachable=true`、`connectionState=connected`、`runtimeId=eedcbbca-941b-49d9-bd72-cec46e9d9b88`、
+  `appVersion=1.4.322`。没有连接或探测任何其他主机。
+- **当前阻塞是授权路径在 environment 226 的 runtime 中不可见。** 对唯一允许路径
+  `/work1/xiaowei`，Orca `repo add` 返回 `Folder does not exist`，只读 RPC
+  `files.browseServerDir` 返回 `ENOENT: no such file or directory, stat '/work1/xiaowei'`，
+  `environment.doctor` 返回 `Path is not a directory: /work1/xiaowei`。
+- 因为没有远端 shell、worktree 或可读 cwd，OS/发行版/内核、用户/uid/gid/groups/umask、CPU/内存、
+  磁盘/inode/挂载/权限、bash/make/python 等依赖、ELF/ldd、A17/A16_kubi profile、现成 OTAtools/
+  `otatools.zip`、PAC/OTA 源和 release key 输入均未取得 226 实测值。没有尝试 file、ldd、source、
+  lunch、make、clean、解压、签包或密钥读取。
+- 第二阶段门禁未满足，真实整包与升级差分均**未执行**。按任务边界停止并回报；最小修复是让
+  environment 226 的 runtime 用户实际看到并进入 `/work1/xiaowei`（挂载/命名空间/权限修复），
+  或在保持同一已确认 226 身份与当前范围约束的前提下重配该 environment 的执行路径。不得把其他
+  主机改名为 226 绕过。
+
+### 11.2 实时身份与连接证据
+
+所有 `orca ... --environment 226` 命令的本地 cwd 均为
+`C:\Users\admin38\orca\workspaces\OTAtool\ota-m0-real-chain`；它们只访问已确认的 environment 226。
+
+| 实测 | 结果 |
+|---|---|
+| 首次复核 `orca status --environment 226 --json` | rc 1，`remote_runtime_unavailable`；此时本机 6436 未监听，Orca 远程主机菜单把 226 显示为“已断开”。这只是连接生命周期状态，不是身份变化。 |
+| 通过 Orca 远程主机菜单只连接 `226 远程服务器` | 随后 6436 监听、status 为 connected；未点击其他主机的连接按钮。 |
+| `orca environment show --environment 226 --json` | environment id 仍为 `d0120b40-c1d5-4553-b444-15e9d976b855`，名称 `226`，`connectionDependency=ssh-tunnel`，SSH target `ssh-1798165043390-8f70hy`，local port 6436、remote port 6768。 |
+| `orca host name --environment 226 --json`（第一次） | rc 0，`machineName=androidserver`、`platform=linux`、`runtimeId=eedcbbca-941b-49d9-bd72-cec46e9d9b88`。 |
+| `orca status --environment 226 --json` | rc 0，`reachable=true`、`connectionState=connected`、`appVersion=1.4.322`、graph ready；runtimeId 同上。重连后的 runtimeId 与 16:27 记录的旧进程 `8605f03a-33c7-43d7-9334-04daf03be44d` 不同，但 environment id/名称、SSH target 和实测主机名一致，属于同一已确认环境的 runtime 重连。 |
+| 打包 CLI 的只读 RPC `status.get` | rc 0；`hostPlatform=linux`、`machineName=androidserver`、`headlessServer=true`、`hostMachine.model=AliServer Thor02-12S`、`appVersion=1.4.322`、runtimeId 同上。 |
+| `orca host name --environment 226 --json`（收尾复核） | rc 0；仍为 `machineName=androidserver`、`platform=linux`、runtimeId 同上。 |
+
+身份门禁判定：**通过**（负责人确认 androidserver 即 226，实时身份与确认一致）。
+
+### 11.3 授权路径与零写入采集结果
+
+| 本地 cwd | 精确核心 argv / RPC 参数 | rc | 实测结果 | 远端写入 |
+|---|---|---:|---|---:|
+| 独立 worktree | `orca project list --environment 226 --json` | 0 | `projects=[]`。 | 0 |
+| 独立 worktree | `orca repo list --environment 226 --json` | 0 | `repos=[]`。 | 0 |
+| 独立 worktree | `orca worktree list --environment 226 --json` | 0 | `worktrees=[]`、`totalCount=0`。 | 0 |
+| 独立 worktree | `orca terminal list --environment 226 --json` | 0 | `terminals=[]`、`totalCount=0`。 | 0 |
+| 独立 worktree | `orca terminal create --environment 226 --worktree path:/work1/xiaowei --title m0-readonly --command "cd /work1/xiaowei && pwd && hostname && printf M0_TERMINAL_OK\\n" --json` | 1 | `selector_not_found`；没有分配终端，命令未执行。 | 0 |
+| 独立 worktree | `orca repo add --environment 226 --path /work1/xiaowei --kind folder --json` | 1 | `runtime_error: Folder does not exist: /work1/xiaowei`；失败发生在注册前。 | 0 |
+| 独立 worktree | `orca repo add --environment 226 --path /work1/xiaowei/ --kind folder --json` 与 `--path /work1/xiaowei/4_sprd17` | 1（两次） | 均报 Folder does not exist；没有登记任何 repo/project。 | 0 |
+| 本地独立 worktree；RPC 只连 environment 226 | 使用 Orca 随附 `RuntimeClient` 调用 `files.browseServerDir {path:"/work1/xiaowei",markGitRepos:false}` | RPC error | `ENOENT: no such file or directory, stat '/work1/xiaowei'`。 | 0 |
+| 同上 | `environment.doctor {path:"/work1/xiaowei"}` | RPC ok, result.ok=false | `workspace.path`：`fail`，`Path is not a directory: /work1/xiaowei`。 | 0 |
+| 独立 worktree | 收尾再次执行 `orca host name --environment 226 --json`、四类 list | 0 | 身份仍为 androidserver；projects/repos/worktrees/terminals 仍全部为空。 | 0 |
+
+`files.browseServerDir` 与 `environment.doctor` 的 CLI 没有直接子命令，因此本次用一个只存在于本机
+`%TEMP%` 的短脚本加载 Orca 自带 `RuntimeClient`，明确以 environment selector `226` 调用上述两个只读
+RPC。该脚本没有打印 pairing token、私钥、口令或其他环境变量值；没有直接连接任何地址，也没有
+改用 `--host ssh:*`。核对完成后本地临时脚本已删除。
+
+判定：environment 226 的 Orca runtime 无法看到 `/work1/xiaowei`。由于不能进入该目录，获准的
+`1_sprd16`、`3_sprd17`、`4_sprd17`、`2_sprd16`、`5_sprd17`、OTAtools、PAC 或 release key 路径也都
+没有继续探查；没有用其他路径推断这些文件“不存在”，只记录其在当前 226 runtime 命名空间中
+不可达。
+
+### 11.4 226 门禁总表（本节为当前状态）
+
+| 项目 | 当前实测/判定 |
+|---|---|
+| 身份 | 通过：负责人确认 androidserver 即 226；实时返回 machineName=androidserver、platform=linux。 |
+| Orca runtime 可达 | 通过：status connected、runtime ready。 |
+| `/work1/xiaowei` 可见/可进入 | **失败**：`browseServerDir` ENOENT；doctor `Path is not a directory`；`repo add` Folder does not exist。 |
+| 主机 OS/内核/用户/权限/CPU/内存/挂载/空间/inode | 未核实：没有可进入 cwd 的远端 shell。 |
+| bash/make/python3/venv/pip/unzip/zip/perl/java/javac/openssl/sha256sum/ldd/file/git/bc/awk/sed/grep/xargs/timeout/flock/realpath | 未核实：没有执行 `command -v` 或版本命令。 |
+| OTAtools ELF/Bash/Python 类型、执行位、动态库 | 未核实：没有进入授权路径。 |
+| A17 与 A16_kubi profile、Android 版本、SoC、target、variant、lunch、out_dir、工具链绑定 | 未核实：没有读取 226 配置文件，未 source/lunch/make。 |
+| 现成 otatools.zip、代表性 PAC、两个版本 OTA 源 | 未核实：未列目录、未解压、未复制、未计算 SHA-256。 |
+| release key 输入 | 未核实：未 stat 226 路径、未读取内容、未复制、未注入、未做配对或公开指纹。 |
+| 作业目录 `/work1/xiaowei/ota_jobs/<run-id>/` | 未创建：授权根目录尚不可见，且零写入采集未进行任何写入。 |
+| 真实整包 | 未执行：门禁失败。 |
+| 真实升级差分 | 未执行：门禁失败。 |
+| 签名/结构验证/清数据降级/刷机 | 均未执行。 |
+
+### 11.5 写入、密钥与清理
+
+- 远端 226 文件系统写入：**零**。没有创建 `/work1/xiaowei/ota_jobs/`，没有写 SPRD 树、SYS/VND/
+  jzhk/out、OTAtools、PAC、key 缓存、HOME/TMPDIR 或日志。
+- 所有失败的项目/终端请求都没有成功分支；收尾 list 证明 226 runtime 仍无 project、repo、worktree、
+  terminal。
+- 密钥：没有读取、复制、注入或打印任何 key 内容；没有输出环境变量完整值。
+- 没有执行 source envsetup/lunch、make、clean、构建、解压、签包、刷机或网络探测其他主机。
+- 本地只写独立 worktree 的证据文档；本地 `%TEMP%` 的诊断脚本已删除。
+
+### 11.6 最小解除阻塞条件
+
+需要 Orca 管理方在**仍为已确认 226（androidserver）的同一个 environment** 上完成任一修复：
+
+1. 修正 environment 226 远端 runtime 的挂载命名空间/服务用户权限，使其能 stat、列目录并进入
+   `/work1/xiaowei`；修复前先以只读 `files.browseServerDir {path:"/work1/xiaowei"}` 验证。
+2. 或把 environment 226 重配到实际拥有该目录的执行用户/主机环境，并保持 `orca host name
+   --environment 226` 实测仍为 `androidserver`；不得通过改名其他主机或开放新主机绕过。
+
+验证通过后再重建只读终端，先完成主机/依赖/空间/权限、profile、OTAtools/PAC/key 元数据采集；
+只有确认存在现成 `otatools.zip`/可用只读预构建工具链且输入完整，才可新建隔离作业目录并进入 M0
+第二阶段的整包与升级差分执行。
